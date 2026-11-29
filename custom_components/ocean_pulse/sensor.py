@@ -91,7 +91,7 @@ async def async_setup_entry(
 
     # Remove latitude and longitude sensors from the entity registry if they exist
     ent_reg = entity_registry.async_get(hass)
-    for key in ("lat", "lon"):
+    for key in ("lat", "lon", "AMBIENT_TEMP"):
         if entity_id := ent_reg.async_get_entity_id(
             "sensor", DOMAIN, f"{coordinator.vin}_{key}"
         ):

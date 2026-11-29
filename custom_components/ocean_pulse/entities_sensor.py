@@ -68,6 +68,12 @@ def _trip_attributes(trip: Any) -> dict[str, Any]:
     return attrs
 
 
+def _parse_utc(value: str) -> datetime:
+    """Parse an ISO timestamp, assuming UTC when the API omits the timezone."""
+    parsed = datetime.fromisoformat(value)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
 SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     # Battery / Range
     SensorEntityDesc(
@@ -261,14 +267,14 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
     ),
     # Temperature
-    SensorEntityDesc(
-        key="AMBIENT_TEMP",
-        name="Ambient temperature",
-        icon="mdi:thermometer",
-        device_class=SensorDeviceClass.TEMPERATURE,
-        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-        state_class=SensorStateClass.MEASUREMENT,
-    ),
+    # SensorEntityDesc(
+    #     key="AMBIENT_TEMP",
+    #     name="Ambient temperature",
+    #     icon="mdi:thermometer",
+    #     device_class=SensorDeviceClass.TEMPERATURE,
+    #     native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+    #     state_class=SensorStateClass.MEASUREMENT,
+    # ),
     SensorEntityDesc(
         key="OUTDOOR_TEMP",
         name="Outdoor temperature",
@@ -433,7 +439,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
         icon="mdi:clock-check-outline",
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=datetime.fromisoformat,
+        value_fn=_parse_utc,
     ),
     SensorEntityDesc(
         key="LAST_PARKED_POLL_AT",
@@ -441,7 +447,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
         icon="mdi:clock-outline",
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=datetime.fromisoformat,
+        value_fn=_parse_utc,
     ),
     SensorEntityDesc(
         key="PARKED_POLL_INTERVAL_S",

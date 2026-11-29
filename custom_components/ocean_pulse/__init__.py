@@ -10,10 +10,12 @@ import logging
 import homeassistant
 from homeassistant.components.button import ButtonEntityDescription
 from homeassistant.components.sensor import SensorEntityDescription
+from homeassistant.components.switch import SwitchEntityDescription
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ALIAS, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.typing import StateType
@@ -41,6 +43,7 @@ PLATFORMS: list[Platform] = [
     Platform.BUTTON,
     Platform.DEVICE_TRACKER,
     Platform.SENSOR,
+    Platform.SWITCH,
 ]
 
 
@@ -96,6 +99,15 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN].pop(entry.entry_id)
 
     return unload_ok
+
+
+def _firmware_version(data: dict[str, Any]) -> str | None:
+    """Return the firmware version shown on the device page."""
+    if (version := data.get("installed_version")) is None:
+        return None
+    if (build := data.get("installed_build")) is None:
+        return version
+    return f"{version} (build {build})"
 
 
 class OceanPulseCoordinator(DataUpdateCoordinator):
@@ -170,11 +182,27 @@ class OceanPulseCoordinator(DataUpdateCoordinator):
                         self.update_interval,
                     )
 
+                self._async_update_device_versions(data)
+
                 return data
         except AuthenticationError as ex:
             raise ConfigEntryAuthFailed(str(ex)) from ex
         except Exception as ex:
             raise UpdateFailed(f"Error communicating with API: {ex}") from ex
+
+    @callback
+    def _async_update_device_versions(self, data: dict[str, Any]) -> None:
+        """Keep the device registry in sync when the firmware changes."""
+        device_registry = dr.async_get(self.hass)
+        # The device does not exist yet during the first refresh
+        if (
+            device := device_registry.async_get_device(identifiers={(DOMAIN, self.vin)})
+        ) is None:
+            return
+
+        sw_version = _firmware_version(data)
+        if sw_version is not None and device.sw_version != sw_version:
+            device_registry.async_update_device(device.id, sw_version=sw_version)
 
 
 class OceanPulseBaseEntity(CoordinatorEntity):
@@ -203,6 +231,8 @@ class OceanPulseBaseEntity(CoordinatorEntity):
             manufacturer=DEVICE_MANUCFACTURER,
             model=DEVICE_MODEL,
             name=coordinator.alias,
+            sw_version=_firmware_version(coordinator.data),
+            hw_version=coordinator.data.get("hardware", {}).get("model"),
         )
 
 
@@ -226,6 +256,14 @@ class OceanPulseButtonEntityDescription(ButtonEntityDescription):
         self.icon = icon
         self.command = command
         self.command_data = command_data
+
+
+@dataclass(frozen=True, kw_only=True)
+class OceanPulseSwitchEntityDescription(SwitchEntityDescription):
+    """Describes Ocean Pulse switch entity."""
+
+    state_key: str
+    command: str
 
 
 @dataclass(frozen=True, kw_only=True)

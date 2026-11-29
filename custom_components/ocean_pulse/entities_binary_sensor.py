@@ -60,6 +60,7 @@ BINARY_SENSORS: tuple[BinarySensorEntityDescription, ...] = (
         name="Air conditioning auto",
         icon="mdi:air-conditioner",
         device_class=None,
+        value_fn=lambda value: str(value).lower() in ("on", "true"),
     ),
     BinarySensorEntityDesc(
         key="FRONT_DEFROST",
