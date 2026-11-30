@@ -2,6 +2,44 @@
 
 Home Assistant integration for Fisker Ocean vehicles using the Ocean Pulse aftermarket device (formerly My Fisker). It provides vehicle sensors, location and supported remote commands, plus the **Ocean Control Centre** dashboard.
 
+## Target
+
+The project provides sensor data and controls for **Fisker Ocean** vehicles through the **Ocean Pulse** device for use in Home Assistant.
+
+## Method
+The integration polls the cloud service at regular intervals for updated values.
+
+## Features
+- **Sensors** – all values exposed by the cloud API are available as sensors in Home Assistant
+- **Device tracker** – the vehicle location is exposed as a `device_tracker`
+- **Controls** – buttons for sending commands to the vehicle (see below)
+
+### Sensors
+
+<img width="407" height="2005" alt="billede" src="https://github.com/user-attachments/assets/8f5a139c-fca7-48b6-aed6-e25a328edf83" />
+
+## Installation
+
+### Home Assistant Marketplace
+The integration is **waiting for approval** to be listed in the Marketplace. Until it is approved, add it from a link:
+
+1. Go to **Settings → Marketplace**
+2. Select **Add from link** in the upper-right corner
+3. Enter `MichaelOE/homeassistant-ocean_pulse` (or the full URL `https://github.com/MichaelOE/homeassistant-ocean_pulse`) as the GitHub link
+4. Find **Ocean Pulse** in the Marketplace and click **Download**
+5. Restart Home Assistant
+
+## Installation and setup
+
+Install **Ocean Pulse** through Home Assistant Marketplace or HACS. If it is not listed, add `https://github.com/MichaelOE/homeassistant-ocean_pulse` as an Integration custom repository.
+
+1. Install the integration and restart Home Assistant.
+2. For a **new installation**, open **Settings → Devices & services → Add integration → Ocean Pulse**. In the [Pulse dashboard](https://www.oceanlinkpulse.com), choose **Pair a phone → Create pairing code**. Enter that code, your vehicle VIN and the alias used for entity names.
+3. For an **existing Ocean Pulse installation**, keep its configured entry and pairing; an update does not require pairing again.
+4. Refresh the browser and open **Ocean** in the sidebar. If you have several vehicles, select one in the card or its editor. Review RHD/LHD and appearance settings using the cog.
+
+The dashboard reads existing HA entities and calls their existing supported services. The backend continues polling the cloud service at its configured intervals. Recorder must be enabled and recording the energy entities to populate history. A new installation may need time to collect history.
+
 ## Ocean Control Centre
 
 Setup adds an **Ocean** dashboard to the Home Assistant sidebar with a full-width card already configured for live telemetry. It uses the integration's existing vehicle connection: no second account, pairing or polling loop is needed.
@@ -15,17 +53,6 @@ Setup adds an **Ocean** dashboard to the Home Assistant sidebar with a full-widt
 - **Layout and appearance:** independent desktop card columns, a single mobile column, configurable order, discreet live reorder arrows, paint/wheels and RHD/LHD settings. The card follows Home Assistant's light/dark theme and English Boot/Trunk terminology.
 
 The cog beside the connection pill opens Home Assistant's card editor for administrators on editable dashboards. Existing card settings and dashboard edits are preserved on restart. The integration does not recreate a dashboard you deliberately deleted or overwrite another dashboard at the same address.
-
-## Installation and setup
-
-Install **Ocean Pulse** through Home Assistant Marketplace or HACS. If it is not listed, add `https://github.com/MichaelOE/homeassistant-ocean_pulse` as an Integration custom repository.
-
-1. Install the integration and restart Home Assistant.
-2. For a **new installation**, open **Settings → Devices & services → Add integration → Ocean Pulse**. In the [Pulse dashboard](https://www.oceanlinkpulse.com), choose **Pair a phone → Create pairing code**. Enter that code, your vehicle VIN and the alias used for entity names.
-3. For an **existing Ocean Pulse installation**, keep its configured entry and pairing; an update does not require pairing again.
-4. Refresh the browser and open **Ocean** in the sidebar. If you have several vehicles, select one in the card or its editor. Review RHD/LHD and appearance settings using the cog.
-
-The dashboard reads existing HA entities and calls their existing supported services. The backend continues polling the cloud service at its configured intervals. Recorder must be enabled and recording the energy entities to populate history. A new installation may need time to collect history.
 
 ### Manual dashboard fallback
 
