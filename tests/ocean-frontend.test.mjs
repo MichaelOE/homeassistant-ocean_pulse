@@ -337,7 +337,7 @@ test("quick controls use reported state to choose one action per function", () =
   assert.doesNotMatch(html, /data-key="passenger_seat_heat_med"/);
   assert.equal((html.match(/data-steer=/g) || []).length, 1);
   assert.match(html, /data-steer="off"/);
-  assert.equal((html.match(/class="lit"/g) || []).length, 3);
+  assert.equal((html.match(/heat-wave is-lit/g) || []).length, 3);
   c.cfg.remote_controls = false;
   assert.equal(OceanControlCentre.prototype.quickControls.call(c), "");
 });
@@ -354,7 +354,7 @@ test("unknown quick-control state does not guess lock or climate status", () => 
   assert.match(html, /data-key="cabin_climate_off"/);
   assert.match(html, /data-key="cabin_temperature_15"/);
   assert.match(html, /State unknown/);
-  assert.doesNotMatch(html, /class="lit"/);
+  assert.doesNotMatch(html, /heat-wave is-lit/);
 });
 
 test("boot action follows confirmed telemetry and demo activation toggles both ways", async () => {

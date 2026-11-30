@@ -5,3 +5,13 @@ Fisker Ocean 3D model adapted by the [fisker-ocean-3d-model project](https://git
 The locally bundled renderer uses Three.js 0.187.0, MIT, with its licence shipped as THREE-LICENSE.txt. Preserve these notices in every distribution.
 
 Full model terms are in MODEL-CC-BY-4.0.txt; model-project software terms are in MODEL-SOFTWARE-MIT.txt. The Ocean renderer adapts the reference controller behavior to Home Assistant; additional changes include lifecycle handling, keyboard camera control and a capped rendering rate. The original model geometry, UVs, materials and pivots are unchanged.
+
+## Defrost symbols
+
+Front defrost uses the ISO 7000-0635A glyph and rear defrost uses ISO 7000-0636A, from Mrmw's CC0 vectorizations:
+
+- https://commons.wikimedia.org/wiki/File:ISO_7000_-_Ref-No_0635A.svg
+- https://commons.wikimedia.org/wiki/File:ISO_7000_-_Ref-No_0636A.svg
+- CC0 dedication: https://creativecommons.org/publicdomain/zero/1.0/
+
+Original SVGs are preserved under `icons/`. The inline UI versions preserve glyph geometry, omit reference corner marks, scale uniformly and use theme colour. The source pages identify the corresponding ISO reference graphics. Other UI symbols are independently drawn.

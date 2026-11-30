@@ -196,8 +196,8 @@ function resolve(rows, device, domain, key) {
   );
   return candidates.length === 1 ? candidates[0].entity_id : null;
 }
-// Independently drawn UI artwork using conventional automotive symbol forms.
-const controlIcon = (key) => {
+// Conventional automotive UI artwork; defrost vectors are credited in ASSET-NOTICES.md.
+const controlIcon = (key, heatLevel = null) => {
   const paths = {
     climate:
       '<path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6 2.1-2.1"/><circle cx="12" cy="12" r="4"/>',
@@ -205,7 +205,14 @@ const controlIcon = (key) => {
     unlock:
       '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2M12 14v3"/>',
     boot: '<path d="M2 16v-5l4-1 3-4h7M20 10l2 2v4h-2M8 16h8M9 6v5h9M16 6l5-3 2 3"/><circle cx="6" cy="16" r="2"/><circle cx="18" cy="16" r="2"/>',
-    seat: '<path d="M6 4v8a4 4 0 0 0 4 4h7l2 4M6 20h10M10 4c3 2-2 3 1 5m4-5c3 2-2 3 1 5m4-5c3 2-2 3 1 5"/>',
+    seat:
+      '<path class="seat-frame" d="M6 4v8a4 4 0 0 0 4 4h7l2 4M6 20h10"/>' +
+      ["M10 4c3 2-2 3 1 5", "M15 4c3 2-2 3 1 5", "M20 4c3 2-2 3 1 5"]
+        .map(
+          (d, i) =>
+            `<path class="heat-wave ${Number.isInteger(heatLevel) && heatLevel >= i + 1 ? "is-lit" : ""}" data-wave="${i + 1}" d="${d}"/>`,
+        )
+        .join(""),
     steering:
       '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="m4 8 6 3m10-3-6 3m-2 3v7"/>',
   };
@@ -226,11 +233,11 @@ const controlIcon = (key) => {
     power: '<path d="M12 2v10M7 5a8 8 0 1 0 10 0"/>',
     auto: '<path d="M4 9a8 8 0 0 1 15-2l1-3m0 3h-4M20 15a8 8 0 0 1-15 2l-1 3m0-3h4"/><text x="12" y="14" text-anchor="middle" font-size="5.5" font-family="system-ui,sans-serif" fill="currentColor" stroke="none">AUTO</text>',
     recirculation:
-      '<path d="M3 17v-5l3-2 2-4h8l4 5 1 1v5H3Z"/><path d="M8 13a4 3 0 0 1 8 0m0 0-2-2m2 2 2-2M16 14a4 3 0 0 1-8 0"/>',
+      '<path d="M2 20v-8l3-1 3-6h8l4 6 2 1v8H2Z"/><path d="M8 14c0-5 9-5 9 0 0 2-2 3-4 3H9m2-3-3 3 3 2" stroke-width="1.9"/>',
     frontDefrost:
-      '<path d="M3 8q9-7 18 0l-2 11H5L3 8ZM7 16c-2-2 2-3 0-6m-2 2 2-2 2 2M12 16c-2-2 2-3 0-6m-2 2 2-2 2 2M17 16c-2-2 2-3 0-6m-2 2 2-2 2 2"/>',
+      '<g transform="scale(0.12)" fill="currentColor" stroke="none" stroke-linecap="butt" stroke-linejoin="miter"><g fill="none">  <path d="m139.95 126.87c-24.721-14.273-55.178-14.273-79.899 0l-41.348-71.616c50.307-29.045 112.29-29.045 162.59 0z" stroke="currentColor" stroke-width="10" /> </g> <path d="m98.153 65.811-10.207 28.045h4.9961c-0.20513 4.0166-0.29626 8.2289 0.33008 12.617 0.86629 6.0695 2.9588 11.496 4.834 16.541 1.8096 4.8682 3.4122 9.4359 3.8281 13.789 0.53829 5.6334-0.81996 11.616-3.3613 17.152-1.9363 4.2179-4.5501 8.2344-7.5117 12.146h12.201c1.6175-2.5284 3.1127-5.172 4.3984-7.9726 3.1078-6.7696 4.9782-14.432 4.2285-22.277-0.57686-6.0371-2.5831-11.407-4.4102-16.322-1.8872-5.077-3.6471-9.8481-4.3066-14.469-0.49638-3.4778-0.40764-7.2334-0.20899-11.205h5.3984z" /> <path d="m125.75 65.811-10.207 28.045h4.9961c-0.20512 4.0166-0.29625 8.2289 0.33008 12.617 0.86629 6.0695 2.9588 11.496 4.834 16.541 1.8096 4.8682 3.4122 9.4359 3.8281 13.789 0.53829 5.6334-0.81995 11.616-3.3613 17.152-1.9363 4.2179-4.5501 8.2344-7.5117 12.146h12.201c1.6175-2.5284 3.1127-5.172 4.3984-7.9726 3.1077-6.7696 4.9782-14.432 4.2285-22.277-0.57686-6.0371-2.5831-11.407-4.4102-16.322-1.8872-5.077-3.6471-9.8481-4.3066-14.469-0.49638-3.4778-0.40764-7.2334-0.20898-11.205h5.3984z" /> <path d="m70.557 65.811-10.207 28.045h4.9961c-0.20512 4.0166-0.29625 8.2289 0.33008 12.617 0.86629 6.0695 2.9588 11.496 4.834 16.541 1.8096 4.8682 3.4122 9.4359 3.8281 13.789 0.53829 5.6334-0.81995 11.616-3.3613 17.152-1.9363 4.2179-4.5501 8.2344-7.5117 12.146h12.201c1.6175-2.5284 3.1127-5.172 4.3984-7.9726 3.1077-6.7696 4.9782-14.432 4.2285-22.277-0.57686-6.0371-2.5831-11.407-4.4102-16.322-1.8872-5.077-3.6471-9.8481-4.3066-14.469-0.49638-3.4778-0.40764-7.2334-0.20898-11.205h5.3984z" /></g>',
     rearDefrost:
-      '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 16c-2-2 2-3 0-7m-2 2 2-2 2 2M12 16c-2-2 2-3 0-7m-2 2 2-2 2 2M17 16c-2-2 2-3 0-7m-2 2 2-2 2 2"/>',
+      '<g transform="scale(0.12)" fill="currentColor" stroke="none" stroke-linecap="butt" stroke-linejoin="miter"><path d="m127.44 66.658-10.207 28.045h4.9961c-0.20512 4.0166-0.29625 8.2289 0.33008 12.617 0.86629 6.0695 2.9588 11.496 4.834 16.541 1.8096 4.8682 3.4122 9.4359 3.8281 13.789 0.53829 5.6334-0.81995 11.616-3.3613 17.152-1.9363 4.2179-4.5501 8.2344-7.5117 12.146h12.201c1.6175-2.5284 3.1127-5.172 4.3984-7.9726 3.1077-6.7696 4.9782-14.432 4.2285-22.277-0.57686-6.0371-2.5831-11.407-4.4102-16.322-1.8872-5.077-3.6471-9.8481-4.3066-14.469-0.49638-3.4778-0.40764-7.2334-0.20898-11.205h5.3984z" /> <rect x="20.55" y="38.066" width="158.9" height="89.619" rx="12.712" ry="12.712" fill="none" stroke="currentColor" stroke-width="10" /> <path d="m72.613 66.658-10.207 28.045h4.9961c-0.20512 4.0166-0.29625 8.2289 0.33008 12.617 0.86629 6.0695 2.9588 11.496 4.834 16.541 1.8096 4.8682 3.4122 9.4359 3.8281 13.789 0.53829 5.6334-0.81995 11.616-3.3613 17.152-1.9363 4.2179-4.5501 8.2344-7.5117 12.146h12.201c1.6175-2.5284 3.1127-5.172 4.3984-7.9726 3.1077-6.7696 4.9782-14.432 4.2285-22.277-0.57686-6.0371-2.5831-11.407-4.4102-16.322-1.8872-5.077-3.6471-9.8481-4.3066-14.469-0.49638-3.4778-0.40764-7.2334-0.20898-11.205h5.3984z" /> <path d="m100.03 66.658-10.207 28.045h4.9961c-0.20512 4.0166-0.29625 8.2289 0.33008 12.617 0.86629 6.0695 2.9588 11.496 4.834 16.541 1.8096 4.8682 3.4122 9.4359 3.8281 13.789 0.53829 5.6334-0.81995 11.616-3.3613 17.152-1.9363 4.2179-4.5501 8.2344-7.5117 12.146h12.201c1.6175-2.5284 3.1127-5.172 4.3984-7.9726 3.1077-6.7696 4.9782-14.432 4.2285-22.277-0.57686-6.0371-2.5831-11.407-4.4102-16.322-1.8872-5.077-3.6471-9.8481-4.3066-14.469-0.49638-3.4778-0.40764-7.2334-0.20898-11.205h5.3984z" /></g>',
     door: '<path d="M5 20V9l5-5h9v16H5ZM8 10l3-4h6v4H8Zm6 4h3"/>',
     doorOpen: '<path d="M5 20V9l5-5h9v16M5 20l9 2V10L5 9m5 6h2M11 6h6v4"/>',
   });
@@ -250,7 +257,7 @@ const controlIcon = (key) => {
             : key === "steering_wheel_heat"
               ? "steering"
               : "seat";
-  return `<svg class="action-icon" data-symbol="${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
+  return `<svg class="action-icon" data-symbol="${name}" ${name === "frontDefrost" ? 'data-iso="7000-0635A"' : name === "rearDefrost" ? 'data-iso="7000-0636A"' : ""} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
 };
 class OceanControlCentre extends HTMLElement {
   constructor() {
@@ -740,17 +747,17 @@ class OceanControlCentre extends HTMLElement {
           ? "is-active"
           : "";
     const tag = id ? "button" : "div";
-    return `<${tag} class="visual-readout ${tone} ${css}" ${id ? `data-detail="${esc(id)}"` : 'role="group"'} aria-label="${esc(label + ": " + shown)}">${controlIcon(icon)}<span class="readout-copy"><span>${esc(label)}</span><strong>${esc(shown)}</strong></span></${tag}>`;
+    return `<${tag} class="visual-readout ${tone} ${css}" ${id ? `data-detail="${esc(id)}"` : 'role="group"'} aria-label="${esc(label + ": " + shown)}">${controlIcon(icon, key.startsWith("SEAT_HEAT_") ? { Off: 0, Low: 1, Medium: 2, High: 3 }[value] : null)}<span class="readout-copy"><span>${esc(label)}</span><strong>${esc(shown)}</strong></span></${tag}>`;
   }
   climate() {
     const seat = (key, label, setpoint) => {
       const value = this.value(key),
         level = { Off: 0, Low: 1, Medium: 2, High: 3 }[value];
-      return `<div class="seat ${level > 0 ? "heated" : ""}" data-seat="${key}">${this.visualReadout(key, label, "seat", "seat-readout")}<span class="heat-bars" role="img" aria-label="${esc(label + " heating: " + (value === "—" ? "Unknown" : value))}">${[1, 2, 3].map((i) => `<i class="${level >= i ? "lit" : ""}"></i>`).join("")}</span>${setpoint ? this.visualReadout(setpoint, label + " setpoint", "temperature", "zone-setpoint") : ""}</div>`;
+      return `<div class="seat ${level > 0 ? "heated" : ""}" data-seat="${key}">${this.visualReadout(key, label, "seat", "seat-readout")}${setpoint ? this.visualReadout(setpoint, label + " setpoint", "temperature", "zone-setpoint") : ""}</div>`;
     };
     const driver = seat("SEAT_HEAT_DRIVER", "Driver", "DRIVER_TEMP"),
       passenger = seat("SEAT_HEAT_PASSENGER", "Passenger", "PASS_TEMP");
-    return `<div class="climate-visual"><div class="climate-temperatures">${this.visualReadout("CABIN_TEMP", "Cabin temperature", "cabin")}${this.visualReadout("OUTDOOR_TEMP", "Outside temperature", "outside")}</div><div class="cabin" aria-label="${this.cfg.steering === "lhd" ? "Left" : "Right"}-hand drive cabin"><div class="windscreen-readout">${this.visualReadout("FRONT_DEFROST", "Front defrost", "frontDefrost")}</div><div class="steering-position ${this.cfg.steering}">${this.visualReadout("STEERING_WHEEL_HEAT", "Steering heat", "steering")}</div><div class="cabin-front">${this.cfg.steering === "lhd" ? driver + passenger : passenger + driver}</div><div class="cabin-airflow">${this.visualReadout("FAN_SPEED", "Fan speed", "fan")}${this.visualReadout("RECIRCULATION", "Recirculation", "recirculation")}</div><div class="cabin-rear">${seat("SEAT_HEAT_REAR_LEFT", "Rear left")}${seat("SEAT_HEAT_REAR_RIGHT", "Rear right")}</div><div class="rear-window-readout">${this.visualReadout("REAR_DEFROST", "Rear defrost", "rearDefrost")}</div></div><div class="climate-systems">${this.visualReadout("CLIMATE_ON", "Climate", "power")}${this.visualReadout("AC_STATE", "A/C", "snowflake")}${this.visualReadout("AC_AUTO", "Automatic", "auto")}</div><p class="visual-caption">${esc(this.value("CLIMATE_STATE"))} · Seat bars show Low / Medium / High</p>${!missing(this.state("AMBIENT_TEMP")) ? this.visualReadout("AMBIENT_TEMP", "Ambient", "temperature") : ""}</div>`;
+    return `<div class="climate-visual"><div class="climate-temperatures">${this.visualReadout("OUTDOOR_TEMP", "Outside temperature", "outside")}</div><div class="cabin" aria-label="${this.cfg.steering === "lhd" ? "Left" : "Right"}-hand drive cabin"><div class="cabin-temperature">${this.visualReadout("CABIN_TEMP", "Cabin temperature", "temperature")}</div><div class="windscreen-readout">${this.visualReadout("FRONT_DEFROST", "Front defrost", "frontDefrost")}</div><div class="steering-position ${this.cfg.steering}">${this.visualReadout("STEERING_WHEEL_HEAT", "Steering heat", "steering")}</div><div class="cabin-front">${this.cfg.steering === "lhd" ? driver + passenger : passenger + driver}</div><div class="cabin-airflow">${this.visualReadout("FAN_SPEED", "Fan speed", "fan")}${this.visualReadout("RECIRCULATION", "Recirculation", "recirculation")}</div><div class="cabin-rear">${seat("SEAT_HEAT_REAR_LEFT", "Rear left")}${seat("SEAT_HEAT_REAR_RIGHT", "Rear right")}</div><div class="rear-window-readout">${this.visualReadout("REAR_DEFROST", "Rear defrost", "rearDefrost")}</div></div><div class="climate-systems">${this.visualReadout("CLIMATE_ON", "Climate", "power")}${this.visualReadout("AC_STATE", "A/C", "snowflake")}${this.visualReadout("AC_AUTO", "Automatic", "auto")}</div><p class="visual-caption">${esc(this.value("CLIMATE_STATE"))} · Heat waves show Low / Medium / High</p>${!missing(this.state("AMBIENT_TEMP")) ? this.visualReadout("AMBIENT_TEMP", "Ambient", "temperature") : ""}</div>`;
   }
   security() {
     const door = (key, label) =>
@@ -837,7 +844,24 @@ class OceanControlCentre extends HTMLElement {
       domain = "button",
     ) => {
       if (!this.cfg.demo && !this.id(domain, key)) return "";
-      return `<button class="quick-action ${active ? "is-active" : ""}" ${domain === "switch" ? 'data-steer="' + extra + '"' : 'data-key="' + key + '"'} data-control="${key.startsWith("cabin_") ? "climate" : key.startsWith("doors_") ? "locks" : key}" data-label="${esc(label)}" aria-label="${esc(label)}" ${this.busy || !this.controlAvailable(domain, key) ? "disabled" : ""}>${controlIcon(key)}<span class="action-label">${esc(label)}</span></button>`;
+      const lockState = key.startsWith("doors_")
+        ? flagValue(this.state("LOCK_STATUS"))
+        : null;
+      const lockTone = key.startsWith("doors_")
+        ? lockState === 0
+          ? "is-locked"
+          : lockState === 1
+            ? "is-unlocked"
+            : ""
+        : "";
+      const iconKey = key.startsWith("doors_")
+        ? lockState === null
+          ? "unknown"
+          : lockState === 0
+            ? "doors_lock"
+            : "doors_unlock"
+        : key;
+      return `<button class="quick-action ${active ? "is-active" : ""} ${lockTone}" ${domain === "switch" ? 'data-steer="' + extra + '"' : 'data-key="' + key + '"'} data-control="${key.startsWith("cabin_") ? "climate" : key.startsWith("doors_") ? "locks" : key}" data-label="${esc(label)}" aria-label="${esc(label)}" ${this.busy || !this.controlAvailable(domain, key) ? "disabled" : ""}>${controlIcon(iconKey)}<span class="action-label">${esc(label)}</span></button>`;
     };
     const climate = flagValue(this.state("CLIMATE_ON")),
       lock = flagValue(this.state("LOCK_STATUS"));
@@ -881,7 +905,7 @@ class OceanControlCentre extends HTMLElement {
       const command = side + "_seat_heat_" + (active ? "off" : "med");
       if (!this.cfg.demo && !this.id("button", command)) return "";
       const action = active ? "Turn off" : "Set Medium";
-      return `<button class="quick-action seat-toggle ${active ? "is-active" : ""}" data-key="${command}" data-control="${side}-seat" data-label="${label}: ${action}" aria-label="${label}: ${action}; reported ${esc(value)}" ${this.busy || !this.controlAvailable("button", command) ? "disabled" : ""}>${controlIcon(command)}<span class="action-label">${label}</span><span class="heat-bars" aria-hidden="true">${[1, 2, 3].map((i) => `<i class="${level >= i ? "lit" : ""}"></i>`).join("")}</span><strong>${esc(value === "—" ? "State unknown" : value)}</strong><small>${action}</small></button>`;
+      return `<button class="quick-action seat-toggle ${active ? "is-active" : ""}" data-key="${command}" data-control="${side}-seat" data-label="${label}: ${action}" aria-label="${label}: ${action}; reported ${esc(value)}" ${this.busy || !this.controlAvailable("button", command) ? "disabled" : ""}>${controlIcon(command, level)}<span class="action-label">${label}</span><span class="seat-status"><strong>${esc(value === "—" ? "State unknown" : value)}</strong><small>${action}</small></span></button>`;
     };
     const steering = flagValue(this.state("STEERING_WHEEL_HEAT"));
     const heat =

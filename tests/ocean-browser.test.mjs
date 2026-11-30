@@ -10,21 +10,29 @@ async function freshVehicleFrame(page, card) {
   }, after);
 }
 async function checkSeatColours(card) {
-  const seats = await card
-    .locator(".climate .seat")
-    .evaluateAll((seats) =>
-      seats.map((s) => ({
-        active: s.classList.contains("heated"),
-        colour: getComputedStyle(s.querySelector(".seat-readout .action-icon"))
-          .color,
-      })),
-    );
-  for (const seat of seats)
+  const seats = await card.locator(".climate .seat").evaluateAll((seats) =>
+    seats.map((s) => ({
+      expected: { Off: 0, Low: 1, Medium: 2, High: 3 }[
+        s.querySelector(".seat-readout strong").textContent
+      ],
+      waves: [...s.querySelectorAll(".heat-wave")].map(
+        (p) => getComputedStyle(p).stroke,
+      ),
+    })),
+  );
+  for (const seat of seats) {
+    assert.equal(seat.waves.length, 3);
     assert.equal(
-      seat.colour === "rgb(220, 156, 81)",
-      seat.active,
-      "Only reported active seat heaters use the warm icon colour",
+      seat.waves.filter((c) => c === "rgb(220, 156, 81)").length,
+      seat.expected,
+      "Heating intensity is shown by lit waves",
     );
+  }
+  assert.equal(
+    await card.locator(".heat-bars").count(),
+    0,
+    "No separate bar indicators remain",
+  );
 }
 const browser = await chromium.launch({
   headless: true,
@@ -84,6 +92,19 @@ try {
     assert.equal(await card.locator(".chart svg").count(), 4);
     assert.equal(await card.locator(".demo-map").count(), 1);
     await checkSeatColours(card);
+    assert.equal(await card.locator(".cabin .cabin-temperature").count(), 1);
+    assert.equal(
+      await card
+        .locator('.climate-temperatures [data-symbol="outside"]')
+        .count(),
+      1,
+    );
+    assert.equal(
+      await card
+        .locator('[data-iso="7000-0635A"], [data-iso="7000-0636A"]')
+        .count(),
+      2,
+    );
     assert.equal(
       await card.locator(".climate .metrics, .security .metrics").count(),
       0,
@@ -116,12 +137,16 @@ try {
     );
     await card.getByRole("button", { name: /Driver seat: Set Medium/ }).click();
     assert.equal(
-      await card.locator('[data-control="driver-seat"] .lit').count(),
+      await card
+        .locator('[data-control="driver-seat"] .heat-wave.is-lit')
+        .count(),
       2,
     );
     await card.getByRole("button", { name: /Driver seat: Turn off/ }).click();
     assert.equal(
-      await card.locator('[data-control="driver-seat"] .lit').count(),
+      await card
+        .locator('[data-control="driver-seat"] .heat-wave.is-lit')
+        .count(),
       0,
     );
     await card
@@ -275,7 +300,32 @@ try {
         true,
       );
     }
+    assert.equal(
+      await card
+        .locator('[data-control="locks"] .action-icon')
+        .getAttribute("data-symbol"),
+      "unlock",
+    );
+    assert.equal(
+      await card
+        .locator('[data-control="locks"] .action-icon')
+        .evaluate((el) => getComputedStyle(el).color),
+      "rgb(237, 137, 122)",
+    );
     await card.getByRole("button", { name: "Lock", exact: true }).click();
+    assert.equal(
+      await card
+        .locator('[data-control="locks"] .action-icon')
+        .getAttribute("data-symbol"),
+      "lock",
+    );
+    assert.equal(
+      await card
+        .locator('[data-control="locks"] .action-icon')
+        .evaluate((el) => getComputedStyle(el).color),
+      "rgb(67, 191, 152)",
+    );
+
     await card
       .getByText("Demo: Lock simulated. No vehicle command sent.")
       .waitFor();
@@ -309,11 +359,9 @@ try {
     await page.getByRole("button", { name: "Close demo settings" }).click();
     await checkSeatColours(card);
     await freshVehicleFrame(page, card);
-    await card
-      .locator("canvas")
-      .screenshot({
-        path: "test-results/vehicle-light-" + viewport.width + ".png",
-      });
+    await card.locator("canvas").screenshot({
+      path: "test-results/vehicle-light-" + viewport.width + ".png",
+    });
     await page.screenshot({
       path: "test-results/demo-light-" + viewport.width + ".png",
       fullPage: true,
