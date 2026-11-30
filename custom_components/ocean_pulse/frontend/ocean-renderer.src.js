@@ -3,7 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 
 export class OceanRenderer {
-  constructor(host, url, failure) {
+  constructor(host, url, failure, ready = () => {}) {
     this.host=host;this.failure=failure;this.dead=false;this.values={};this.current={};this.nodes=new Map();this.materials=new Map();this.rest=new Map();
     this.renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
     this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
@@ -18,7 +18,7 @@ export class OceanRenderer {
     this.resize=new ResizeObserver(()=>{const w=host.clientWidth,h=host.clientHeight;if(w&&h){this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);}});this.resize.observe(host);
     this.visibility=new IntersectionObserver(entries=>{this.visible=entries[0].isIntersecting;});this.visibility.observe(host);
     this.renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();this.dispose();failure('3D context lost');});
-    new GLTFLoader().load(url,g=>{if(this.dead){this.release(g.scene);return;}try{this.bind(g);}catch(e){this.dispose();failure('Model binding failed');}},undefined,()=>{this.dispose();failure('Model could not load');});
+    new GLTFLoader().load(url,g=>{if(this.dead){this.release(g.scene);return;}try{this.bind(g);ready();}catch(e){this.dispose();failure('Model binding failed');}},undefined,()=>{if(this.dead)return;this.dispose();failure('Model could not load');});
     this.last=performance.now();this.renderer.setAnimationLoop(t=>this.frame(t));
   }
   bind(g){
