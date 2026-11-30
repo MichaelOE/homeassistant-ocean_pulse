@@ -61,6 +61,7 @@ class OceanPulseSwitch(OceanPulseBaseEntity, SwitchEntity):
         reported = bool(self.coordinator.data.get(self.entity_description.state_key))
         if reported == self._optimistic_state:
             self._optimistic_state = None
+            self.coordinator.async_end_command_polling()
         super()._handle_coordinator_update()
 
     async def async_turn_on(self, **kwargs: Any) -> None:
@@ -104,4 +105,3 @@ async def async_setup_entry(
     async_add_entities(
         OceanPulseSwitch(coordinator, description) for description in SWITCHES
     )
-    return True

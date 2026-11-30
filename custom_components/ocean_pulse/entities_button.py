@@ -5,20 +5,20 @@ from homeassistant.helpers.entity import EntityDescription
 from . import OceanPulseButtonEntityDescription
 
 BUTTON_ENTITIES: list[EntityDescription] = [
-    OceanPulseButtonEntityDescription(
-        key="doors_unlock",
-        name="Unlock Doors",
-        translation_key="doors_unlock",
-        icon="mdi:car-door-lock-open",
-        command="PKC_UNLOCK",
-    ),
-    OceanPulseButtonEntityDescription(
-        key="doors_lock",
-        name="Lock Doors",
-        translation_key="doors_lock",
-        icon="mdi:car-door-lock",
-        command="PKC_LOCK",
-    ),
+    # OceanPulseButtonEntityDescription(
+    #     key="doors_unlock",
+    #     name="Unlock Doors",
+    #     translation_key="doors_unlock",
+    #     icon="mdi:car-door-lock-open",
+    #     command="PKC_UNLOCK",
+    # ),
+    # OceanPulseButtonEntityDescription(
+    #     key="doors_lock",
+    #     name="Lock Doors",
+    #     translation_key="doors_lock",
+    #     icon="mdi:car-door-lock",
+    #     command="PKC_LOCK",
+    # ),
     OceanPulseButtonEntityDescription(
         key="trunk_activate",
         name="Trunk",

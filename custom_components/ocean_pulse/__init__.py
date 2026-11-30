@@ -9,6 +9,7 @@ import logging
 
 import homeassistant
 from homeassistant.components.button import ButtonEntityDescription
+from homeassistant.components.lock import LockEntityDescription
 from homeassistant.components.sensor import SensorEntityDescription
 from homeassistant.components.switch import SwitchEntityDescription
 from homeassistant.config_entries import ConfigEntry
@@ -27,15 +28,9 @@ from homeassistant.helpers.update_coordinator import (
 from homeassistant.util import Any, Callable
 
 from .api import AuthenticationError, OceanPulseAPI, PulseDeviceLink
-from .const import (
-    DEVICE_MANUCFACTURER,
-    DEVICE_MODEL,
-    DOMAIN,
-    SCAN_INTERVAL_DEFAULT,
-    SCAN_INTERVAL_RUNNING,
-)
-from .stats import TripStats
 from .command_polling import CommandPolling
+from .const import DEVICE_MANUCFACTURER, DEVICE_MODEL, DOMAIN
+from .stats import TripStats
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,6 +38,7 @@ PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
     Platform.DEVICE_TRACKER,
+    Platform.LOCK,
     Platform.SENSOR,
     Platform.SWITCH,
 ]
@@ -96,7 +92,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         await async_setup_frontend(hass, entry)
     except Exception:
-        _LOGGER.warning("Optional Ocean Control Centre frontend registration failed", exc_info=True)
+        _LOGGER.warning(
+            "Optional Ocean Control Centre frontend registration failed", exc_info=True
+        )
 
     return True
 
@@ -110,7 +108,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
             await async_unload_frontend(hass, entry)
         except Exception:
-            _LOGGER.warning("Optional Ocean Control Centre unload failed", exc_info=True)
+            _LOGGER.warning(
+                "Optional Ocean Control Centre unload failed", exc_info=True
+            )
 
     return unload_ok
 
@@ -153,12 +153,18 @@ class OceanPulseCoordinator(DataUpdateCoordinator):
         self._last_trip: dict[str, Any] | None = None
         self._previous_trip: dict[str, Any] | None = None
         self._command_polling = CommandPolling(self)
+
         entry.async_on_unload(self._command_polling.cancel)
 
     @callback
     def async_begin_command_polling(self) -> None:
         """Poll every 10 seconds for 120 seconds after an accepted command."""
         self._command_polling.start()
+
+    @callback
+    def async_end_command_polling(self) -> None:
+        """Return to the normal interval once a command has taken effect."""
+        self._command_polling.cancel()
 
     async def _async_update_data(self):
         """Fetch data from API."""
@@ -265,7 +271,7 @@ class OceanPulseButtonEntityDescription(ButtonEntityDescription):
         translation_key: str,
         icon: str,
         command: str,
-        command_data: str | None = None,
+        command_data: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(key)
         self.key = key
@@ -298,3 +304,13 @@ class OceanPulseSensorEntityDescription(SensorEntityDescription):
     source_key: str | None = None
     value_fn: Callable[[Any], StateType | datetime] = lambda value: value
     attrs_fn: Callable[[Any], dict[str, Any]] | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class OceanPulseLockEntityDescription(LockEntityDescription):
+    """Describes Ocean Pulse lock entity."""
+
+    state_key: str
+    lock_command: str
+    unlock_command: str
+    is_locked_fn: Callable[[Any], bool]

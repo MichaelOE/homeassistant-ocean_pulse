@@ -434,8 +434,8 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SensorEntityDesc(
-        key="last_update",
-        name="Last updated",
+        key="device_last_update",
+        name="Device last update",
         icon="mdi:clock-check-outline",
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,

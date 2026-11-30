@@ -81,9 +81,9 @@ async def async_setup_entry(
     )
     async_add_entities(entities)
 
-    # Remove binary sensors that have moved to the sensor platform
+    # Remove entities that are no longer provided
     ent_reg = entity_registry.async_get(hass)
-    for key in ("RECIRCULATION", "CAR_ASLEEP"):
+    for key in ("RECIRCULATION", "CAR_ASLEEP", "LOCK_STATUS", "STEERING_WHEEL_HEAT"):
         if entity_id := ent_reg.async_get_entity_id(
             "binary_sensor", DOMAIN, f"{coordinator.vin}_{key}"
         ):

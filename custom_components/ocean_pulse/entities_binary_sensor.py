@@ -40,14 +40,6 @@ BINARY_SENSORS: tuple[BinarySensorEntityDescription, ...] = (
         icon="mdi:car-back",
         device_class=BinarySensorDeviceClass.OPENING,
     ),
-    # Locks
-    BinarySensorEntityDesc(
-        key="LOCK_STATUS",
-        name="Lock status",
-        icon="mdi:car-door-lock",
-        device_class=BinarySensorDeviceClass.LOCK,
-        value_fn=lambda value: str(value).lower() == "unlocked",
-    ),
     # Climate
     BinarySensorEntityDesc(
         key="CLIMATE_ON",
@@ -72,12 +64,6 @@ BINARY_SENSORS: tuple[BinarySensorEntityDescription, ...] = (
         key="REAR_DEFROST",
         name="Rear defrost",
         icon="mdi:car-defrost-rear",
-        device_class=BinarySensorDeviceClass.HEAT,
-    ),
-    BinarySensorEntityDesc(
-        key="STEERING_WHEEL_HEAT",
-        name="Steering wheel heat",
-        icon="mdi:steering",
         device_class=BinarySensorDeviceClass.HEAT,
     ),
     BinarySensorEntityDesc(

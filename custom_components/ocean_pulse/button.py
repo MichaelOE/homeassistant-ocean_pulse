@@ -8,6 +8,7 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import (
@@ -82,3 +83,16 @@ async def async_setup_entry(
     )
 
     async_add_entities(entities)
+
+    # Remove entities that are no longer provided
+    ent_reg = entity_registry.async_get(hass)
+    for key in (
+        "doors_unlock",
+        "doors_lock",
+        "steering_wheel_heat_off",
+        "steering_wheel_heat_on",
+    ):
+        if entity_id := ent_reg.async_get_entity_id(
+            "button", DOMAIN, f"{coordinator.vin}_{key}"
+        ):
+            ent_reg.async_remove(entity_id)
