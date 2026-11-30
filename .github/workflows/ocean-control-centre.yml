@@ -4,7 +4,10 @@ on:
     branches: [feature/ocean-control-centre]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: ocean-control-centre-development
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,17 +15,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: "22"
       - name: Check card and run unit tests
         run: |
           node --input-type=module --check < custom_components/ocean_pulse/frontend/ocean-control-centre.js
           node --test tests/ocean-frontend.test.mjs
+          python -m unittest discover -s tests -p 'test_*.py'
           python -m compileall -q custom_components/ocean_pulse
       - name: Build local 3D assets
         run: bash scripts/build-ocean-frontend.sh
       - name: Browser smoke tests
         run: |
-          npm install --no-save --no-package-lock playwright
           npx playwright install --with-deps chromium
           python -m http.server 8765 --bind 127.0.0.1 --directory custom_components/ocean_pulse/frontend > /tmp/ocean-http.log 2>&1 &
           node tests/ocean-browser.test.mjs
@@ -33,11 +36,23 @@ jobs:
           name: ocean-browser-screenshots
           path: test-results/
           if-no-files-found: ignore
+      - name: Package installable integration and standalone preview
+        run: python scripts/package-ocean-frontend.py
       - name: Upload standalone card and integration
         uses: actions/upload-artifact@v4
         with:
           name: ocean-control-centre-development
           path: |
-            custom_components/ocean_pulse/
-            docs/ocean-control-centre-testing.md
+            dist/*.zip
+            dist/SHA256SUMS
           if-no-files-found: error
+      - name: Keep tested assets in the development branch for HACS
+        if: github.ref == 'refs/heads/feature/ocean-control-centre'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add custom_components/ocean_pulse/frontend/ocean-renderer.js custom_components/ocean_pulse/frontend/ocean-lite.glb custom_components/ocean_pulse/frontend/THREE-LICENSE.txt
+          if ! git diff --cached --quiet; then
+            git commit -m 'Bundle tested Ocean Control Centre runtime assets'
+            git push origin HEAD:feature/ocean-control-centre
+          fi

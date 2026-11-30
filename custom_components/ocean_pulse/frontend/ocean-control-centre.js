@@ -1,125 +1,1241 @@
-/* Ocean Control Centre — dependency-free Lovelace prototype. */
+import { styles } from "./ocean-styles.js";
+/* Ocean Control Centre — locally bundled Lovelace card. */
 const sections = {
-  Energy: [['SOC','Battery'],['RANGE','Range'],['SOH','Battery health'],['HV_CAP','Battery energy'],['CHARGING','Charging'],['INSTANT_POWER_KW_CHARGE','Charge power'],['INSTANT_POWER_KW_DISCHARGE','Discharge power'],['AC_CHARGE_LAMP','AC status'],['DC_CHARGE_LAMP','DC status'],['AC_CHARGE_LAMP_COLOR','AC lamp colour'],['DC_CHARGE_LAMP_COLOR','DC lamp colour'],['INSTANT_POWER_KW','Battery power']],
-  Security: [['DOOR_FL_OPEN','Front left'],['DOOR_FR_OPEN','Front right'],['DOOR_RL_OPEN','Rear left'],['DOOR_RR_OPEN','Rear right'],['TRUNK_OPEN','Boot'],['LOCK_STATUS','Locks']],
-  Climate: [['CABIN_TEMP','Cabin'],['OUTDOOR_TEMP','Outside'],['DRIVER_TEMP','Driver setpoint'],['PASS_TEMP','Passenger setpoint'],['CLIMATE_ON','Climate'],['CLIMATE_STATE','Climate state'],['AMBIENT_TEMP','Ambient'],['AC_STATE','A/C'],['AC_AUTO','Automatic A/C'],['FAN_SPEED','Fan'],['RECIRCULATION','Recirculation'],['FRONT_DEFROST','Front defrost'],['REAR_DEFROST','Rear defrost'],['SEAT_HEAT_DRIVER','Driver seat'],['SEAT_HEAT_PASSENGER','Passenger seat'],['SEAT_HEAT_REAR_LEFT','Rear left seat'],['SEAT_HEAT_REAR_RIGHT','Rear right seat'],['STEERING_WHEEL_HEAT','Steering heat']],
-  Journeys: [['MILEAGE','Odometer'],['current_trip','Current trip'],['previous_trip_distance','Previous trip'],['previous_trip_energy','Energy'],['previous_trip_regen','Regeneration'],['previous_trip_efficiency','Efficiency'],['previous_trip_avg_speed','Average speed'],['previous_trip_max_speed','Maximum speed'],['previous_trip_driving_time','Driving time'],['previous_trip_parked_time','Parked time'],['previous_trip_start','Trip start']],
-  Diagnostics: [['BATTERY_12V','12V battery'],['NETWORK_STATE','Network'],['CAR_ASLEEP','Sleep state'],['POWER_MODE','Power mode'],['SCU_CONNECTED','SCU connection'],['SYNC_ON','Sync'],['installed_version','Firmware'],['installed_build','Build'],['last_update','Last update'],['LAST_PARKED_POLL_AT','Last parked poll'],['PARKED_POLL_INTERVAL_S','Poll interval'],['device_location','Location'],['device_name','Device name']]
+  Energy: [
+    ["SOC", "Battery"],
+    ["RANGE", "Range"],
+    ["SOH", "Battery health"],
+    ["HV_CAP", "Battery energy"],
+    ["CHARGING", "Charging"],
+    ["INSTANT_POWER_KW_CHARGE", "Charge power"],
+    ["INSTANT_POWER_KW_DISCHARGE", "Discharge power"],
+    ["AC_CHARGE_LAMP", "AC status"],
+    ["DC_CHARGE_LAMP", "DC status"],
+    ["AC_CHARGE_LAMP_COLOR", "AC lamp colour"],
+    ["DC_CHARGE_LAMP_COLOR", "DC lamp colour"],
+    ["INSTANT_POWER_KW", "Battery power"],
+  ],
+  Security: [
+    ["DOOR_FL_OPEN", "Front left"],
+    ["DOOR_FR_OPEN", "Front right"],
+    ["DOOR_RL_OPEN", "Rear left"],
+    ["DOOR_RR_OPEN", "Rear right"],
+    ["TRUNK_OPEN", "Boot"],
+    ["LOCK_STATUS", "Locks"],
+  ],
+  Climate: [
+    ["CABIN_TEMP", "Cabin"],
+    ["OUTDOOR_TEMP", "Outside"],
+    ["DRIVER_TEMP", "Driver setpoint"],
+    ["PASS_TEMP", "Passenger setpoint"],
+    ["CLIMATE_ON", "Climate"],
+    ["CLIMATE_STATE", "Climate state"],
+    ["AMBIENT_TEMP", "Ambient"],
+    ["AC_STATE", "A/C"],
+    ["AC_AUTO", "Automatic A/C"],
+    ["FAN_SPEED", "Fan"],
+    ["RECIRCULATION", "Recirculation"],
+    ["FRONT_DEFROST", "Front defrost"],
+    ["REAR_DEFROST", "Rear defrost"],
+    ["SEAT_HEAT_DRIVER", "Driver seat"],
+    ["SEAT_HEAT_PASSENGER", "Passenger seat"],
+    ["SEAT_HEAT_REAR_LEFT", "Rear left seat"],
+    ["SEAT_HEAT_REAR_RIGHT", "Rear right seat"],
+    ["STEERING_WHEEL_HEAT", "Steering heat"],
+  ],
+  Journeys: [
+    ["MILEAGE", "Odometer"],
+    ["current_trip", "Current trip"],
+    ["previous_trip_distance", "Previous trip"],
+    ["previous_trip_energy", "Energy"],
+    ["previous_trip_regen", "Regeneration"],
+    ["previous_trip_efficiency", "Efficiency"],
+    ["previous_trip_avg_speed", "Average speed"],
+    ["previous_trip_max_speed", "Maximum speed"],
+    ["previous_trip_driving_time", "Driving time"],
+    ["previous_trip_parked_time", "Parked time"],
+    ["previous_trip_start", "Trip start"],
+  ],
+  Diagnostics: [
+    ["BATTERY_12V", "12V battery"],
+    ["NETWORK_STATE", "Network"],
+    ["CAR_ASLEEP", "Sleep state"],
+    ["POWER_MODE", "Power mode"],
+    ["SCU_CONNECTED", "SCU connection"],
+    ["SYNC_ON", "Sync"],
+    ["installed_version", "Firmware"],
+    ["installed_build", "Build"],
+    ["last_update", "Last update"],
+    ["LAST_PARKED_POLL_AT", "Last parked poll"],
+    ["PARKED_POLL_INTERVAL_S", "Poll interval"],
+    ["device_name", "Device name"],
+  ],
 };
-const commands = [['doors_lock','Lock'],['doors_unlock','Unlock'],['trunk_activate','Open boot'],['cabin_temperature_15','Climate · 15 min'],['cabin_climate_off','Climate off'],['driver_seat_heat_med','Driver heat · medium'],['driver_seat_heat_off','Driver heat off'],['passenger_seat_heat_med','Passenger heat · medium'],['passenger_seat_heat_off','Passenger heat off']];
-const demo = {SOC:['72','%'],RANGE:['198','mi'],SOH:['98','%'],CABIN_TEMP:['20','°C'],OUTDOOR_TEMP:['12','°C'],LOCK_STATUS:['off'],DOOR_FL_OPEN:['off'],DOOR_FR_OPEN:['off'],DOOR_RL_OPEN:['off'],DOOR_RR_OPEN:['off'],TRUNK_OPEN:['off'],CHARGING:['disconnected'],BATTERY_12V:['13.1','V'],CAR_ASLEEP:['asleep'],SEAT_HEAT_DRIVER:['Off'],SEAT_HEAT_PASSENGER:['Low'],SCU_CONNECTED:['on']};
-const esc = x => String(x ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const missing = s => !s || ['unknown','unavailable'].includes(s.state);
-const binaryLabel = (key,s) => key==='LOCK_STATUS' ? (s==='on'?'Unlocked':'Locked') : (/^DOOR_|^TRUNK_OPEN$/.test(key)?(s==='on'?'Open':'Closed'):(s==='on'?'On':'Off'));
+const commands = [
+  ["doors_lock", "Lock"],
+  ["doors_unlock", "Unlock"],
+  ["trunk_activate", "Open boot"],
+  ["cabin_temperature_15", "Climate · 15 min"],
+  ["cabin_climate_off", "Climate off"],
+  ["driver_seat_heat_med", "Driver heat · medium"],
+  ["driver_seat_heat_off", "Driver heat off"],
+  ["passenger_seat_heat_med", "Passenger heat · medium"],
+  ["passenger_seat_heat_off", "Passenger heat off"],
+];
+const demo = {
+  SOC: ["72", "%"],
+  RANGE: ["198", "mi"],
+  SOH: ["98", "%"],
+  CABIN_TEMP: ["20", "°C"],
+  OUTDOOR_TEMP: ["12", "°C"],
+  LOCK_STATUS: ["off"],
+  DOOR_FL_OPEN: ["off"],
+  DOOR_FR_OPEN: ["off"],
+  DOOR_RL_OPEN: ["off"],
+  DOOR_RR_OPEN: ["off"],
+  TRUNK_OPEN: ["off"],
+  CHARGING: ["ac_charging"],
+  BATTERY_12V: ["13.1", "V"],
+  CAR_ASLEEP: ["asleep"],
+  SEAT_HEAT_DRIVER: ["Off"],
+  SEAT_HEAT_PASSENGER: ["Low"],
+  SCU_CONNECTED: ["on"],
+  HV_CAP: ["76.3", "kWh"],
+  INSTANT_POWER_KW_CHARGE: ["7.2", "kW"],
+  INSTANT_POWER_KW_DISCHARGE: ["0", "kW"],
+  INSTANT_POWER_KW: ["-7.2", "kW"],
+  DRIVER_TEMP: ["21", "°C"],
+  PASS_TEMP: ["20", "°C"],
+  CLIMATE_ON: ["on"],
+  CLIMATE_STATE: ["Active"],
+  FAN_SPEED: ["3"],
+  RECIRCULATION: ["Auto"],
+  AC_STATE: ["On"],
+  AC_AUTO: ["on"],
+  FRONT_DEFROST: ["off"],
+  REAR_DEFROST: ["off"],
+  SEAT_HEAT_REAR_LEFT: ["Off"],
+  SEAT_HEAT_REAR_RIGHT: ["Medium"],
+  STEERING_WHEEL_HEAT: ["on"],
+  MILEAGE: ["12480", "mi"],
+  current_trip: ["18.4", "mi"],
+  previous_trip_distance: ["32.6", "mi"],
+  previous_trip_energy: ["10.2", "kWh"],
+  previous_trip_regen: ["1.4", "kWh"],
+  previous_trip_efficiency: ["3.2", "mi/kWh"],
+  previous_trip_avg_speed: ["31", "mph"],
+  previous_trip_max_speed: ["62", "mph"],
+  previous_trip_driving_time: ["63", "min"],
+  previous_trip_parked_time: ["22", "min"],
+  previous_trip_start: ["Today, 08:30"],
+  NETWORK_STATE: ["Connected"],
+  POWER_MODE: ["Parked"],
+  SYNC_ON: ["on"],
+  installed_version: ["2.5"],
+  installed_build: ["Demo build"],
+  last_update: ["Synthetic live preview"],
+  LAST_PARKED_POLL_AT: ["Demo"],
+  PARKED_POLL_INTERVAL_S: ["120", "s"],
+  AC_CHARGE_LAMP: ["charging"],
+  DC_CHARGE_LAMP: ["off"],
+  AC_CHARGE_LAMP_COLOR: ["Green"],
+  DC_CHARGE_LAMP_COLOR: ["Off"],
+};
+const esc = (x) =>
+  String(x ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const missing = (s) =>
+  !s ||
+  s.state == null ||
+  ["", "unknown", "unavailable", "Unknown"].includes(s.state);
+const flagValue = (s) =>
+  missing(s) || !["on", "off"].includes(s.state)
+    ? null
+    : Number(s.state === "on");
+const numeric = (s) =>
+  missing(s) ||
+  String(s.state).trim() === "" ||
+  !Number.isFinite(Number(s.state))
+    ? null
+    : Number(s.state);
+const historyKeys = [
+  "SOC",
+  "INSTANT_POWER_KW_CHARGE",
+  "INSTANT_POWER_KW_DISCHARGE",
+  "HV_CAP",
+];
+const defaults = {
+  demo: false,
+  remote_controls: false,
+  enable_3d: true,
+  steering: "rhd",
+  colour: "#46515c",
+  wheel: "F3A_22",
+  history_hours: 24,
+  show_history: true,
+  show_location: true,
+};
+const binaryLabel = (key, s) =>
+  !["on", "off"].includes(s)
+    ? "—"
+    : key === "LOCK_STATUS"
+      ? s === "on"
+        ? "Unlocked"
+        : "Locked"
+      : /^DOOR_|^TRUNK_OPEN$/.test(key)
+        ? s === "on"
+          ? "Open"
+          : "Closed"
+        : s === "on"
+          ? "On"
+          : "Off";
 function resolve(rows, device, domain, key) {
-  const candidates=rows.filter(r=>r.platform==='ocean_pulse' && device && r.device_id===device && !r.disabled_by && r.entity_id.startsWith(domain+'.') && typeof r.unique_id==='string' && r.unique_id.slice(r.unique_id.indexOf('_')+1)===key);
-  return candidates.length===1 ? candidates[0].entity_id : null;
+  const candidates = rows.filter(
+    (r) =>
+      r.platform === "ocean_pulse" &&
+      device &&
+      r.device_id === device &&
+      !r.disabled_by &&
+      r.entity_id.startsWith(domain + ".") &&
+      typeof r.unique_id === "string" &&
+      r.unique_id.slice(r.unique_id.indexOf("_") + 1) === key,
+  );
+  return candidates.length === 1 ? candidates[0].entity_id : null;
 }
 class OceanControlCentre extends HTMLElement {
-  constructor(){super();this.attachShadow({mode:'open'});this.rows=[];this.devices=[];this.busy=false;this.notice='';this.generation=0;}
-  setConfig(c){this.cfg={demo:false,remote_controls:false,steering:'rhd',colour:'#46515c',...c};this.device=this.cfg.device_id||null;this.rows=[];this.devices=[];this.loaded=false;this.notice='';this.generation++;this.disposeTwin();this.render();this.discover();}
-  set hass(h){const first=!this._hass;this._hass=h;if(first||!this.loaded)this.discover();if(!this.shadowRoot.activeElement)this.render();else this.syncTwin();}
-  disconnectedCallback(){this.disposeTwin();}
-  connectedCallback(){this.render();}
-  disposeTwin(){this.twinGeneration=(this.twinGeneration||0)+1;this.twin?.dispose();this.twin=null;this.twinHost=null;this.twinLoading=false;this.twinError='';}
-  syncTwin(){
-    const host=this.shadowRoot.querySelector('.twin-slot');if(!host)return;
-    if(!this.twinHost){this.twinHost=document.createElement('div');this.twinHost.style.cssText='width:100%;height:270px';this.twinHost.hidden=true;}
-    if(this.twinHost.parentNode!==host)host.append(this.twinHost);
-    const flag=k=>{const s=this.state(k);return missing(s)?null:Number(s.state==='on');};
-    const values={FL:flag('DOOR_FL_OPEN'),FR:flag('DOOR_FR_OPEN'),RL:flag('DOOR_RL_OPEN'),RR:flag('DOOR_RR_OPEN'),hatch:flag('TRUNK_OPEN'),handles:flag('LOCK_STATUS'),colour:this.cfg.colour,wheel:this.cfg.wheel};
-    if(this.twin){this.twin.update(values);host.querySelector('.fallback').hidden=!!this.twin.asset;this.twinHost.hidden=!this.twin.asset;return;}
-    if(this.twinError){host.insertAdjacentHTML('beforeend','<small>'+esc(this.twinError)+' · showing schematic</small>');return;}if(this.twinLoading)return;
-    this.twinLoading=true;const g=this.twinGeneration;
-    import(new URL('./ocean-renderer.js',import.meta.url).href).then(({OceanRenderer})=>{if(g!==this.twinGeneration)return;this.twin=new OceanRenderer(this.twinHost,new URL('./ocean-lite.glb',import.meta.url).href,()=>{if(g!==this.twinGeneration)return;this.twin=null;this.twinError='3D unavailable';this.twinHost.hidden=true;this.render();},()=>{if(g===this.twinGeneration)this.render();});this.twin.update(values);this.render();}).catch(()=>{if(g===this.twinGeneration){this.twinError='3D assets unavailable';this.twinHost.hidden=true;this.render();}}).finally(()=>{if(g===this.twinGeneration)this.twinLoading=false;});
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this.rows = [];
+    this.devices = [];
+    this.busy = false;
+    this.notice = "";
+    this.generation = 0;
   }
-  setDemoStates(states){if(!this.cfg?.demo)return;this.cfg.demo_states={...states};this.render();}
-  getCardSize(){return 8;}
-  static getConfigElement(){return document.createElement('ocean-control-centre-editor');}
-  static getStubConfig(){return {demo:true,remote_controls:false};}
-  async discover(){
-    if(!this.cfg||this.cfg.demo||!this._hass||this.loaded||this.loading===this.generation)return;
-    const g=this.generation;this.loading=g;
+  setConfig(c) {
+    this.cfg = { ...defaults, ...c };
+    this.history = {};
+    this.historyToken = (this.historyToken || 0) + 1;
+    this.historyStamp = 0;
+    this.historyLoading = false;
+    this.historyError = "";
+    this.mapAllowed = false;
+    this.mapCard = null;
+    this.device = this.cfg.device_id || null;
+    this.rows = [];
+    this.devices = [];
+    this.loaded = false;
+    this.notice = "";
+    this.generation++;
+    this.disposeTwin();
+    this.render();
+    this.discover();
+  }
+  set hass(h) {
+    const first = !this._hass;
+    this._hass = h;
+    if (first || !this.loaded) this.discover();
+    if (!this.shadowRoot.activeElement) this.render();
+    else this.syncTwin();
+    if (this.mapCard) this.mapCard.hass = h;
+    this.loadHistory();
+  }
+  disconnectedCallback() {
+    this.disposeTwin();
+    this.historyToken++;
+    this.historyLoading = false;
+  }
+  connectedCallback() {
+    this.render();
+  }
+  disposeTwin() {
+    this.twinGeneration = (this.twinGeneration || 0) + 1;
+    this.twin?.dispose();
+    this.twin = null;
+    this.twinHost = null;
+    this.twinLoading = false;
+    this.twinError = "";
+  }
+  syncTwin() {
+    const host = this.shadowRoot.querySelector(".twin-slot");
+    if (!host) return;
+    if (!this.twinHost) {
+      this.twinHost = document.createElement("div");
+      this.twinHost.style.cssText = "width:100%;height:100%";
+      this.twinHost.hidden = true;
+    }
+    if (this.twinHost.parentNode !== host) host.append(this.twinHost);
+    const flag = (k) => flagValue(this.state(k));
+    const values = {
+      FL: flag("DOOR_FL_OPEN"),
+      FR: flag("DOOR_FR_OPEN"),
+      RL: flag("DOOR_RL_OPEN"),
+      RR: flag("DOOR_RR_OPEN"),
+      hatch: flag("TRUNK_OPEN"),
+      handles: flag("LOCK_STATUS"),
+      colour: this.cfg.colour,
+      wheel: this.cfg.wheel,
+    };
+    if (this.twin) {
+      this.twin.update(values);
+      host.querySelector(".fallback").hidden = !!this.twin.asset;
+      this.twinHost.hidden = !this.twin.asset;
+      return;
+    }
+    if (this.twinError) {
+      host.insertAdjacentHTML(
+        "beforeend",
+        "<small>" + esc(this.twinError) + " · showing schematic</small>",
+      );
+      return;
+    }
+    if (this.twinLoading) return;
+    this.twinLoading = true;
+    const g = this.twinGeneration;
+    import(new URL("./ocean-renderer.js", import.meta.url).href)
+      .then(({ OceanRenderer }) => {
+        if (g !== this.twinGeneration) return;
+        this.twin = new OceanRenderer(
+          this.twinHost,
+          new URL("./ocean-lite.glb", import.meta.url).href,
+          () => {
+            if (g !== this.twinGeneration) return;
+            this.twin = null;
+            this.twinError = "3D unavailable";
+            this.twinHost.hidden = true;
+            this.render();
+          },
+          () => {
+            if (g === this.twinGeneration) this.render();
+          },
+        );
+        this.twin.update(values);
+        this.render();
+      })
+      .catch(() => {
+        if (g === this.twinGeneration) {
+          this.twinError = "3D assets unavailable";
+          this.twinHost.hidden = true;
+          this.render();
+        }
+      })
+      .finally(() => {
+        if (g === this.twinGeneration) this.twinLoading = false;
+      });
+  }
+  setDemoStates(states) {
+    if (!this.cfg?.demo) return;
+    this.cfg.demo_states = { ...states };
+    this.render();
+  }
+  getCardSize() {
+    return 8;
+  }
+  static getConfigElement() {
+    return document.createElement("ocean-control-centre-editor");
+  }
+  static getStubConfig() {
+    return { demo: true, remote_controls: false };
+  }
+  async discover() {
+    if (
+      !this.cfg ||
+      this.cfg.demo ||
+      !this._hass ||
+      this.loaded ||
+      this.loading === this.generation
+    )
+      return;
+    const g = this.generation;
+    this.loading = g;
     try {
-      const [rows,devices]=await Promise.all([this._hass.callWS({type:'config/entity_registry/list'}),this._hass.callWS({type:'config/device_registry/list'})]);
-      if(g!==this.generation)return;
-      this.rows=rows;const ids=new Set(rows.filter(r=>r.platform==='ocean_pulse'&&r.device_id).map(r=>r.device_id));
-      this.devices=devices.filter(d=>ids.has(d.id));
-      if(!this.device&&this.devices.length===1)this.device=this.devices[0].id;
-      this.loaded=true;this.notice='';
-    } catch(e){if(g===this.generation){this.notice='Vehicle discovery failed. Check Home Assistant permissions and reload the card.';this.loaded=true;}}
-    finally{if(g===this.generation){this.loading=null;this.render();}}
+      const [rows, devices] = await Promise.all([
+        this._hass.callWS({ type: "config/entity_registry/list" }),
+        this._hass.callWS({ type: "config/device_registry/list" }),
+      ]);
+      if (g !== this.generation) return;
+      this.rows = rows;
+      const ids = new Set(
+        rows
+          .filter((r) => r.platform === "ocean_pulse" && r.device_id)
+          .map((r) => r.device_id),
+      );
+      this.devices = devices.filter((d) => ids.has(d.id));
+      if (!this.device && this.devices.length === 1)
+        this.device = this.devices[0].id;
+      this.loaded = true;
+      this.notice = "";
+      this.loadHistory();
+    } catch (e) {
+      if (g === this.generation) {
+        this.notice =
+          "Vehicle discovery failed. Check Home Assistant permissions and reload the card.";
+        this.loaded = true;
+      }
+    } finally {
+      if (g === this.generation) {
+        this.loading = null;
+        this.render();
+      }
+    }
   }
-  id(domain,key){return resolve(this.rows,this.device,domain,key);}
-  state(key){
-    if(this.cfg.demo){const d=this.cfg.demo_states?.[key]??demo[key];return d?{state:d[0],attributes:{unit_of_measurement:d[1]},entity_id:''}:null;}
-    for(const domain of ['sensor','binary_sensor','switch','device_tracker']){const id=this.id(domain,key);if(id&&this._hass?.states[id])return this._hass.states[id];}
+  id(domain, key) {
+    return resolve(this.rows, this.device, domain, key);
+  }
+  state(key) {
+    if (this.cfg.demo) {
+      const d = this.cfg.demo_states?.[key] ?? demo[key];
+      return d
+        ? {
+            state: d[0],
+            attributes: { unit_of_measurement: d[1], ...(d[2] || {}) },
+            last_updated: new Date().toISOString(),
+            entity_id: "",
+          }
+        : null;
+    }
+    for (const domain of [
+      "sensor",
+      "binary_sensor",
+      "switch",
+      "device_tracker",
+    ]) {
+      const id = this.id(domain, key);
+      if (id && this._hass?.states[id]) return this._hass.states[id];
+    }
     return null;
   }
-  value(key){const s=this.state(key);if(missing(s))return '—';let v=s.state;const binary=s.entity_id.startsWith('binary_sensor.')||(/^DOOR_|^TRUNK_OPEN$|^LOCK_STATUS$|^CLIMATE_ON$|^SCU_CONNECTED$/.test(key));if(binary)v=binaryLabel(key,v);else if(s.attributes.unit_of_measurement&&Number.isFinite(Number(v)))v=new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(Number(v));return v+(s.attributes.unit_of_measurement?' '+s.attributes.unit_of_measurement:'');}
-  async command(domain,key,label,service){
-    if(this.busy||!this.cfg.remote_controls)return;
-    if(this.cfg.demo){this.notice='Demo: '+label+' simulated. No vehicle command sent.';this.render();return;}
-    const target=this.id(domain,key), state=this._hass?.states[target];
-    if(!target||!state||state.state==='unavailable'||(domain==='switch'&&missing(state)))return;
-    if(!window.confirm(label+'? This sends a command to your vehicle.'))return;
-    this.busy=true;this.notice='Sending '+label+'…';this.render();
-    try{await this._hass.callService(domain,service,{entity_id:target});this.notice='Command submitted. Check vehicle telemetry for confirmation.';}
-    catch(e){this.notice='Command failed. Check the integration and try again manually.';}
-    finally{this.busy=false;this.render();}
+  value(key) {
+    const s = this.state(key);
+    if (missing(s)) return "—";
+    let v = s.state;
+    const binary =
+      s.entity_id.startsWith("binary_sensor.") ||
+      /^DOOR_|^TRUNK_OPEN$|^LOCK_STATUS$|^CLIMATE_ON$|^SCU_CONNECTED$|^AC_AUTO$|^FRONT_DEFROST$|^REAR_DEFROST$|^SYNC_ON$|^STEERING_WHEEL_HEAT$/.test(
+        key,
+      );
+    if (binary) v = binaryLabel(key, v);
+    else if (s.attributes.unit_of_measurement && Number.isFinite(Number(v)))
+      v = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(
+        Number(v),
+      );
+    if (
+      s.attributes.device_class === "timestamp" &&
+      Number.isFinite(Date.parse(v))
+    )
+      v = new Date(v).toLocaleString(this._hass?.locale?.language);
+    return (
+      v +
+      (s.attributes.unit_of_measurement
+        ? " " + s.attributes.unit_of_measurement
+        : "")
+    );
   }
-  car(){
-    const col=/^#[0-9a-f]{6}$/i.test(this.cfg.colour)?this.cfg.colour:'#46515c';
-    const paint=k=>{const s=this.state(k);return missing(s)?'#9aa3ad':s.state==='on'?'#f05f60':'#50c99a';};
-    return '<svg viewBox="0 0 220 320" role="img" aria-label="Vehicle door status schematic"><rect x="49" y="8" width="122" height="304" rx="45" fill="'+col+'" stroke="#89939f" stroke-width="2"/><rect x="66" y="55" width="88" height="62" rx="15" fill="#18252f"/><rect x="67" y="140" width="86" height="105" rx="12" fill="#253640"/><path d="M69 28H151 M65 281H155" stroke="#d8e3eb" stroke-width="4" stroke-linecap="round"/>'+[['DOOR_FL_OPEN',49,120],['DOOR_FR_OPEN',161,120],['DOOR_RL_OPEN',49,181],['DOOR_RR_OPEN',161,181],['TRUNK_OPEN',77,287]].map(([k,x,y])=>'<rect x="'+x+'" y="'+y+'" width="'+(k==='TRUNK_OPEN'?66:10)+'" height="'+(k==='TRUNK_OPEN'?9:48)+'" rx="4" fill="'+paint(k)+'"/>').join('')+'<circle cx="'+(this.cfg.steering==='lhd'?84:136)+'" cy="126" r="8" fill="none" stroke="#d8e3eb" stroke-width="2"/></svg>';
+  async command(domain, key, label, service) {
+    if (this.busy || !this.cfg.remote_controls) return;
+    if (this.cfg.demo) {
+      const states = { ...(this.cfg.demo_states || {}) };
+      const simulated = {
+        doors_lock: ["LOCK_STATUS", "off"],
+        doors_unlock: ["LOCK_STATUS", "on"],
+        trunk_activate: ["TRUNK_OPEN", "on"],
+        cabin_temperature_15: ["CLIMATE_ON", "on"],
+        cabin_climate_off: ["CLIMATE_ON", "off"],
+        driver_seat_heat_med: ["SEAT_HEAT_DRIVER", "Medium"],
+        driver_seat_heat_off: ["SEAT_HEAT_DRIVER", "Off"],
+        passenger_seat_heat_med: ["SEAT_HEAT_PASSENGER", "Medium"],
+        passenger_seat_heat_off: ["SEAT_HEAT_PASSENGER", "Off"],
+        steering_wheel_heat: [
+          "STEERING_WHEEL_HEAT",
+          service === "turn_on" ? "on" : "off",
+        ],
+      }[key];
+      if (simulated) {
+        states[simulated[0]] = [simulated[1]];
+        this.cfg.demo_states = states;
+      }
+      this.notice = "Demo: " + label + " simulated. No vehicle command sent.";
+      this.render();
+      if (this.dispatchEvent)
+        this.dispatchEvent(
+          new CustomEvent("demo-state-changed", {
+            detail: { states },
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      return;
+    }
+    const target = this.id(domain, key),
+      state = this._hass?.states[target];
+    if (
+      !target ||
+      !state ||
+      state.state === "unavailable" ||
+      (domain === "switch" && missing(state))
+    )
+      return;
+    const generation = this.generation,
+      device = this.device;
+    if (!window.confirm(label + "? This sends a command to your vehicle."))
+      return;
+    this.busy = true;
+    this.notice = "Sending " + label + "…";
+    this.render();
+    try {
+      await this._hass.callService(domain, service, { entity_id: target });
+      if (generation !== this.generation || device !== this.device) return;
+      this.notice =
+        "Command submitted. Check vehicle telemetry for confirmation.";
+    } catch (e) {
+      if (generation !== this.generation || device !== this.device) return;
+      this.notice =
+        "Command failed. Check the integration and try again manually.";
+    } finally {
+      this.busy = false;
+      this.render();
+    }
   }
-  render(){
-    if(!this.cfg)return;
-    const s=this.state('SOC'),percent=missing(s)?0:Math.max(0,Math.min(100,Number(s.state)||0));
-    const name=this.cfg.demo?'Demo Ocean':this.devices.find(d=>d.id===this.device)?.name_by_user||this.devices.find(d=>d.id===this.device)?.name||'Ocean Control Centre';
-    const fields=(items)=>items.map(([k,l])=>{const id=this.state(k)?.entity_id;return '<div class="metric"><span>'+esc(l)+'</span>'+(id?'<button class="detail" data-detail="'+esc(id)+'">'+esc(this.value(k))+'</button>':'<strong>'+esc(this.value(k))+'</strong>')+'</div>';}).join('');
-    const controls=commands.filter(([k])=>this.cfg.demo||this.id('button',k)).map(([k,l])=>'<button data-key="'+k+'" '+(this.busy||(!this.cfg.demo&&(!this._hass?.states[this.id('button',k)]||this._hass.states[this.id('button',k)].state==='unavailable'))?'disabled':'')+'>'+esc(l)+'</button>').join('');
-    const steering=this.id('switch','steering_wheel_heat');
-    const selector=!this.cfg.demo&&this.devices.length>1?'<label>Vehicle <select id="vehicle"><option value="">Select vehicle</option>'+this.devices.map(d=>'<option value="'+esc(d.id)+'" '+(d.id===this.device?'selected':'')+'>'+esc(d.name_by_user||d.name||'Ocean')+'</option>').join('')+'</select></label>':'';
-    this.shadowRoot.innerHTML='<style>:host{display:block}ha-card{padding:18px;color:var(--primary-text-color,#e7edf2);background:var(--ha-card-background,var(--card-background-color,#15202a));border-radius:18px}*{box-sizing:border-box}h2,h3,p{margin:0}h2{font-size:24px}h3{font-size:15px;margin-bottom:12px}small,span{color:var(--secondary-text-color,#a6b5c4)}.hero{display:grid;grid-template-columns:minmax(110px,1fr) minmax(120px,1fr);align-items:center;gap:16px;margin:20px 0}.hero svg{width:100%;max-height:260px}.soc{font-size:42px;line-height:1.2}.bar{height:8px;background:#80808040;border-radius:10px;margin:10px 0;overflow:hidden}.bar i{display:block;height:100%;background:#50c99a}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}.section{padding:14px;border:1px solid #80808040;border-radius:12px}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.metric{display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}.metric span{font-size:12px}.metric strong,.metric .detail{font-size:14px;font-weight:600}.metric .detail{border:0;background:transparent;text-align:left;min-height:0;padding:0;text-decoration:underline;text-decoration-color:#80808070;overflow-wrap:anywhere}.controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}button,select{font:inherit;color:inherit;background:var(--secondary-background-color,#263544);border:1px solid #80808055;border-radius:10px;padding:10px;min-height:44px}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,select:focus-visible{outline:2px solid #50c99a}p{margin:10px 0;font-size:13px}.legend{font-size:11px}@media(max-width:340px){.hero{grid-template-columns:1fr}.hero svg{max-height:190px}}</style><ha-card><small>OCEAN CONTROL CENTRE '+(this.cfg.demo?' · DEMO':'')+'</small><h2>'+esc(name)+'</h2>'+selector+'<div class="hero">'+(this.cfg.enable_3d?'<div class="twin-slot"><div class="fallback">'+this.car()+'</div></div>':this.car())+'<div><small>State of charge</small><div class="soc">'+esc(this.value('SOC'))+'</div><div class="bar"><i style="width:'+percent+'%"></i></div><h3>'+esc(this.value('RANGE'))+' range</h3><p>'+esc(this.value('LOCK_STATUS'))+' · '+esc(this.value('CAR_ASLEEP'))+'</p><small class="legend">Green closed · red open · grey unknown</small></div></div>'+(this.cfg.remote_controls?'<h3>Remote controls</h3><div class="controls">'+controls+(steering?'<button data-steer="on" '+(this.busy||missing(this._hass?.states[steering])?'disabled':'')+'>Steering heat on</button><button data-steer="off" '+(this.busy||missing(this._hass?.states[steering])?'disabled':'')+'>Steering heat off</button>':'')+'</div>':'<small>Remote controls disabled in card configuration.</small>')+'<p role="status">'+esc(this.notice)+'</p><div class="grid">'+Object.entries(sections).map(([title,items])=>'<section class="section"><h3>'+title+'</h3><div class="metrics">'+fields(items)+'</div></section>').join('')+'</div></ha-card>';
-    if(this.cfg.enable_3d)this.syncTwin();
-    this.shadowRoot.querySelector('#vehicle')?.addEventListener('change',e=>{this.disposeTwin();this.device=e.target.value||null;this.notice='';this.render();});
-    this.shadowRoot.querySelectorAll('[data-detail]').forEach(b=>b.addEventListener('click',()=>this.dispatchEvent(new CustomEvent('hass-more-info',{detail:{entityId:b.dataset.detail},bubbles:true,composed:true}))));
-    this.shadowRoot.querySelectorAll('[data-key]').forEach(b=>b.addEventListener('click',()=>this.command('button',b.dataset.key,b.textContent,'press')));
-    this.shadowRoot.querySelectorAll('[data-steer]').forEach(b=>b.addEventListener('click',()=>this.command('switch','steering_wheel_heat',b.textContent,'turn_'+b.dataset.steer)));
+  car() {
+    const col = /^#[0-9a-f]{6}$/i.test(this.cfg.colour)
+      ? this.cfg.colour
+      : "#46515c";
+    const paint = (k) => {
+      const s = this.state(k);
+      return flagValue(s) === null
+        ? "#9aa3ad"
+        : s.state === "on"
+          ? "#f05f60"
+          : "#50c99a";
+    };
+    return (
+      '<svg viewBox="0 0 220 320" role="img" aria-label="Vehicle door status schematic"><rect x="49" y="8" width="122" height="304" rx="45" fill="' +
+      col +
+      '" stroke="#89939f" stroke-width="2"/><rect x="66" y="55" width="88" height="62" rx="15" fill="#18252f"/><rect x="67" y="140" width="86" height="105" rx="12" fill="#253640"/><path d="M69 28H151 M65 281H155" stroke="#d8e3eb" stroke-width="4" stroke-linecap="round"/>' +
+      [
+        ["DOOR_FL_OPEN", 49, 120],
+        ["DOOR_FR_OPEN", 161, 120],
+        ["DOOR_RL_OPEN", 49, 181],
+        ["DOOR_RR_OPEN", 161, 181],
+        ["TRUNK_OPEN", 77, 287],
+      ]
+        .map(
+          ([k, x, y]) =>
+            '<rect x="' +
+            x +
+            '" y="' +
+            y +
+            '" width="' +
+            (k === "TRUNK_OPEN" ? 66 : 10) +
+            '" height="' +
+            (k === "TRUNK_OPEN" ? 9 : 48) +
+            '" rx="4" fill="' +
+            paint(k) +
+            '"/>',
+        )
+        .join("") +
+      '<circle cx="' +
+      (this.cfg.steering === "lhd" ? 84 : 136) +
+      '" cy="126" r="8" fill="none" stroke="#d8e3eb" stroke-width="2"/></svg>'
+    );
+  }
+  async loadHistory(force = false) {
+    if (
+      !this.cfg?.show_history ||
+      this.cfg.demo ||
+      !this.loaded ||
+      !this.device ||
+      !this._hass ||
+      this.historyLoading
+    )
+      return;
+    if (!force && Date.now() - this.historyStamp < 300000) return;
+    const ids = historyKeys.map((k) => this.id("sensor", k)).filter(Boolean);
+    if (!ids.length) return;
+    const token = ++this.historyToken;
+    this.historyLoading = true;
+    this.historyStamp = Date.now();
+    const hours = [6, 24, 168].includes(Number(this.cfg.history_hours))
+      ? Number(this.cfg.history_hours)
+      : 24;
+    const start = new Date(Date.now() - hours * 3600000).toISOString();
+    try {
+      const data = await this._hass.callApi(
+        "GET",
+        "history/period/" +
+          encodeURIComponent(start) +
+          "?filter_entity_id=" +
+          encodeURIComponent(ids.join(",")) +
+          "&minimal_response&no_attributes",
+      );
+      if (token !== this.historyToken) return;
+      this.history = {};
+      for (const series of data) {
+        if (series.length) this.history[series[0].entity_id] = series;
+      }
+      this.historyError = "";
+    } catch (e) {
+      if (token === this.historyToken)
+        this.historyError =
+          "History unavailable. Check Recorder and your access permissions.";
+    } finally {
+      if (token === this.historyToken) {
+        this.historyLoading = false;
+        this.render();
+      }
+    }
+  }
+  graph(key, label) {
+    let rows = this.cfg.demo
+      ? Array.from({ length: 49 }, (_, i) => ({
+          state:
+            key === "SOC"
+              ? 62 + i * 0.2
+              : key === "HV_CAP"
+                ? 76 + i * 0.15
+                : key === "INSTANT_POWER_KW_CHARGE"
+                  ? Math.max(0, Math.sin(i / 8) * 7)
+                  : Math.max(0, Math.cos(i / 8) * 3),
+          last_changed: new Date(
+            Date.now() - (48 - i) * Number(this.cfg.history_hours) * 75000,
+          ).toISOString(),
+        }))
+      : this.history[this.id("sensor", key)] || [];
+    const samples = rows
+      .map((r) => ({
+        t: Date.parse(r.last_changed || r.last_updated),
+        v: numeric(r),
+      }))
+      .filter((r) => Number.isFinite(r.t));
+    const values = samples.filter((r) => r.v !== null);
+    const unit = this.state(key)?.attributes.unit_of_measurement || "";
+    if (!values.length)
+      return (
+        '<div class="chart"><span>' +
+        esc(label) +
+        '</span><p class="muted">' +
+        esc(
+          this.historyError ||
+            (this.historyLoading ? "Loading history…" : "No recorded history"),
+        ) +
+        "</p></div>"
+      );
+    const minimum = values.reduce((m, r) => Math.min(m, r.v), Infinity),
+      maximum = values.reduce((m, r) => Math.max(m, r.v), -Infinity);
+    const lo = key === "SOC" ? 0 : Math.min(0, minimum),
+      hi = key === "SOC" ? 100 : Math.max(lo + 1, maximum);
+    const begin = samples[0].t,
+      span = Math.max(1, samples.at(-1).t - begin);
+    let path = "",
+      active = false;
+    // Keep unknown samples as gaps; bucket dense recorder responses to bound SVG size.
+    const stride = Math.max(1, Math.ceil(samples.length / 500));
+    for (let i = 0; i < samples.length; i++) {
+      const r = samples[i];
+      if (r.v === null) {
+        active = false;
+        continue;
+      }
+      if (i % stride && i !== samples.length - 1) continue;
+      path +=
+        (active ? "L" : "M") +
+        (((r.t - begin) / span) * 300).toFixed(2) +
+        "," +
+        (86 - ((r.v - lo) / (hi - lo)) * 76).toFixed(2);
+      active = true;
+    }
+    const desc =
+      label +
+      "; " +
+      values.length +
+      " recorded samples; minimum " +
+      minimum.toFixed(1) +
+      "; maximum " +
+      maximum.toFixed(1) +
+      " " +
+      unit;
+    return (
+      '<div class="chart"><div class="chart-title"><span>' +
+      esc(label) +
+      "</span><strong>" +
+      esc(hi.toFixed(1) + " " + unit) +
+      '</strong></div><svg viewBox="0 0 300 94" role="img" aria-label="' +
+      esc(desc) +
+      '"><path class="chart-grid" d="M0 10H300 M0 48H300 M0 86H300"/><path class="chart-line" d="' +
+      path +
+      '"/></svg><div class="chart-title muted"><small>' +
+      esc(
+        new Date(begin).toLocaleString(this._hass?.locale?.language, {
+          hour: "2-digit",
+          minute: "2-digit",
+          month: "short",
+          day: "numeric",
+        }),
+      ) +
+      "</small><small>Latest record</small></div></div>"
+    );
+  }
+  climate() {
+    const seat = (key, label, driver = false) => {
+      const value = this.value(key);
+      return (
+        '<div class="seat ' +
+        (["High", "Medium", "Low", "On"].includes(value) ? "heated" : "") +
+        '" data-seat="' +
+        key +
+        '"><span class="seat-icon" aria-hidden="true">♨</span><strong>' +
+        esc(label) +
+        "</strong><span>" +
+        esc(value) +
+        "</span>" +
+        (driver
+          ? "<small>◉ Steering · " +
+            esc(this.value("STEERING_WHEEL_HEAT")) +
+            "</small>"
+          : "") +
+        "</div>"
+      );
+    };
+    const driver = seat("SEAT_HEAT_DRIVER", "Driver", true),
+      passenger = seat("SEAT_HEAT_PASSENGER", "Passenger");
+    return (
+      '<div class="cabin" aria-label="' +
+      (this.cfg.steering === "lhd" ? "Left" : "Right") +
+      '-hand drive cabin"><div class="cabin-front">' +
+      (this.cfg.steering === "lhd" ? driver + passenger : passenger + driver) +
+      '</div><div class="cabin-rear">' +
+      seat("SEAT_HEAT_REAR_LEFT", "Rear left") +
+      seat("SEAT_HEAT_REAR_RIGHT", "Rear right") +
+      "</div></div>"
+    );
+  }
+  location() {
+    if (this.cfg.demo)
+      return { valid: true, lat: 0, lon: 0, time: Date.now(), demo: true };
+    const s = this.state("device_location"),
+      a = s?.attributes || {};
+    const lat = a.latitude,
+      lon = a.longitude;
+    const valid =
+      !missing(s) &&
+      typeof lat === "number" &&
+      typeof lon === "number" &&
+      Number.isFinite(lat) &&
+      Number.isFinite(lon) &&
+      Math.abs(lat) <= 90 &&
+      Math.abs(lon) <= 180;
+    // Entity last_updated is not a GPS capture time. Never claim a fresh fix without last_captured.
+    let stamp = a.last_captured;
+    if (typeof stamp === "number") stamp = stamp < 1e12 ? stamp * 1000 : stamp;
+    const time = stamp == null ? NaN : new Date(stamp).getTime();
+    return { valid, lat, lon, time };
+  }
+  async syncMap() {
+    const host = this.shadowRoot.querySelector(".map-host");
+    if (!host) return;
+    if (this.cfg.demo) {
+      host.innerHTML =
+        '<svg class="demo-map" viewBox="0 0 600 210" role="img" aria-label="Illustrative synthetic map; no real vehicle location"><rect width="600" height="210" fill="#203943"/><path d="M0 170Q150 40 300 155T600 130" fill="none" stroke="#365b65" stroke-width="65"/><g stroke="#6e8992" stroke-width="8" fill="none"><path d="M0 20L600 180 M80 0L160 210 M400 0L360 210 M0 110L600 60"/></g><circle cx="300" cy="105" r="25" fill="#64debe" opacity=".18"/><circle cx="300" cy="105" r="9" fill="#64debe" stroke="white" stroke-width="3"/><text x="300" y="158" text-anchor="middle" fill="white" font-size="13">SYNTHETIC LOCATION</text></svg>';
+      return;
+    }
+    if (!this.mapAllowed || !this.location().valid) return;
+    const token = this.generation,
+      device = this.device;
+    try {
+      if (!this.mapCard) {
+        const helpers = await window.loadCardHelpers();
+        if (token !== this.generation || device !== this.device) return;
+        this.mapCard = helpers.createCardElement({
+          type: "map",
+          entities: [this.id("device_tracker", "device_location")],
+          hours_to_show: 0,
+          default_zoom: 14,
+        });
+      }
+      this.mapCard.hass = this._hass;
+      host.replaceChildren(this.mapCard);
+    } catch (e) {
+      host.textContent =
+        "Map unavailable in this Home Assistant view. Open the location entity for details.";
+    }
+  }
+  render() {
+    if (!this.cfg) return;
+    // Reattach the existing canvas rather than creating another renderer for each HA state update.
+    const focused = this.shadowRoot.activeElement;
+    const focusKey = focused?.dataset?.key;
+    const percent = numeric(this.state("SOC"));
+    const name = this.cfg.demo
+      ? "Demo Ocean"
+      : this.devices.find((d) => d.id === this.device)?.name_by_user ||
+        this.devices.find((d) => d.id === this.device)?.name ||
+        "Your Ocean";
+    const fields = (items) =>
+      items
+        .map(([k, l]) => {
+          const id = this.state(k)?.entity_id;
+          return (
+            '<div class="metric"><span>' +
+            esc(l) +
+            "</span>" +
+            (id
+              ? '<button class="detail" data-detail="' +
+                esc(id) +
+                '" aria-label="' +
+                esc(l) +
+                ": " +
+                esc(this.value(k)) +
+                '">' +
+                esc(this.value(k)) +
+                "</button>"
+              : "<strong>" + esc(this.value(k)) + "</strong>") +
+            "</div>"
+          );
+        })
+        .join("");
+    const controls = commands
+      .filter(([k]) => this.cfg.demo || this.id("button", k))
+      .map(
+        ([k, l]) =>
+          '<button data-key="' +
+          k +
+          '" ' +
+          (this.busy ||
+          (!this.cfg.demo &&
+            (!this._hass?.states[this.id("button", k)] ||
+              this._hass.states[this.id("button", k)].state === "unavailable"))
+            ? "disabled"
+            : "") +
+          ">" +
+          esc(l) +
+          "</button>",
+      )
+      .join("");
+    const steering = this.cfg.demo
+      ? "demo"
+      : this.id("switch", "steering_wheel_heat");
+    const selector =
+      !this.cfg.demo && this.devices.length > 1
+        ? '<label>Vehicle <select id="vehicle"><option value="">Select vehicle</option>' +
+          this.devices
+            .map(
+              (d) =>
+                '<option value="' +
+                esc(d.id) +
+                '" ' +
+                (d.id === this.device ? "selected" : "") +
+                ">" +
+                esc(d.name_by_user || d.name || "Ocean") +
+                "</option>",
+            )
+            .join("") +
+          "</select></label>"
+        : "";
+    const loc = this.location(),
+      stale = !Number.isFinite(loc.time) || Date.now() - loc.time > 1800000;
+    const locationMarkup =
+      '<section class="section location"><div class="section-heading"><h3>Location</h3><span class="pill">' +
+      (loc.demo
+        ? "Demo"
+        : !loc.valid
+          ? "Unavailable"
+          : stale
+            ? "Stale / age unknown"
+            : "Recent fix") +
+      "</span></div>" +
+      (loc.valid
+        ? '<div class="map-host"></div>' +
+          (loc.demo
+            ? ""
+            : this.mapAllowed
+              ? ""
+              : '<p>Display the vehicle on Home Assistant’s map. Map tiles use Home Assistant’s configured provider.</p><button id="load-map">Show vehicle map</button>') +
+          '<p class="muted">' +
+          (loc.demo
+            ? "Illustrative map · synthetic position"
+            : Number.isFinite(loc.time)
+              ? "Position captured " + esc(new Date(loc.time).toLocaleString())
+              : "Position capture time unavailable") +
+          "</p>"
+        : '<p class="muted">No available GPS position. An unavailable tracker is never shown as a current location.</p>') +
+      "</section>";
+    const last = this.value("last_update");
+    const captured = Date.parse(this.state("last_update")?.state);
+    const age = Number.isFinite(captured)
+      ? Math.max(0, Math.floor((Date.now() - captured) / 60000))
+      : null;
+    const freshness = this.cfg.demo
+      ? "Synthetic telemetry"
+      : age === null
+        ? "Telemetry age unknown"
+        : age > 30
+          ? "Stale telemetry · " + age + " min old"
+          : age + " min since update";
+    this.shadowRoot.innerHTML =
+      "<style>" +
+      styles +
+      '</style><ha-card><header><div><div class="eyebrow">OCEAN PULSE / CONTROL CENTRE</div><h2>' +
+      esc(name) +
+      '</h2></div><span class="pill">' +
+      (this.cfg.demo
+        ? "DEMO · NO CONNECTION"
+        : esc(this.value("SCU_CONNECTED")) + " · SCU") +
+      "</span></header>" +
+      selector +
+      '<div class="hero"><div class="vehicle-stage">' +
+      (this.cfg.enable_3d
+        ? '<div class="twin-slot"><div class="fallback">' +
+          this.car() +
+          "</div></div>"
+        : this.car()) +
+      '<div class="stage-caption">' +
+      (this.cfg.enable_3d
+        ? "Drag to explore · pinch or scroll to zoom"
+        : "Vehicle status schematic") +
+      '</div></div><div class="overview"><div class="eyebrow">BATTERY</div><div class="soc">' +
+      esc(this.value("SOC")) +
+      '</div><div class="bar" role="meter" aria-label="Battery charge" aria-valuemin="0" aria-valuemax="100" ' +
+      (percent === null
+        ? 'aria-valuetext="Unavailable"'
+        : 'aria-valuenow="' + Math.max(0, Math.min(100, percent)) + '"') +
+      '><i style="width:' +
+      Math.max(0, Math.min(100, percent ?? 0)) +
+      '%"></i></div><h3>' +
+      esc(this.value("RANGE")) +
+      ' <span>range</span></h3><div class="status-line"><span class="pill">' +
+      esc(this.value("LOCK_STATUS")) +
+      '</span><span class="pill">' +
+      esc(this.value("CAR_ASLEEP")) +
+      '</span></div><p class="muted">' +
+      esc(this.value("CHARGING").replaceAll("_", " ")) +
+      "</p><small>Last telemetry · " +
+      esc(last) +
+      '</small><p class="freshness">' +
+      esc(freshness) +
+      '</p></div></div><p class="legend">Openings are illustrative. Green closed · coral open · grey unknown. Unknown telemetry does not confirm vehicle security. 3D retains the last known opening pose.</p>' +
+      (this.cfg.remote_controls
+        ? '<details class="remote"><summary>Vehicle controls</summary><p>Each real command requires confirmation. Submitted commands need telemetry confirmation.</p><div class="controls">' +
+          controls +
+          (steering
+            ? '<button data-steer="on" ' +
+              (this.busy ||
+              (!this.cfg.demo && missing(this._hass?.states[steering]))
+                ? "disabled"
+                : "") +
+              '>Steering heat on</button><button data-steer="off" ' +
+              (this.busy ||
+              (!this.cfg.demo && missing(this._hass?.states[steering]))
+                ? "disabled"
+                : "") +
+              ">Steering heat off</button>"
+            : "") +
+          "</div></details>"
+        : "") +
+      '<p role="status" aria-live="polite">' +
+      esc(this.notice) +
+      '</p><div class="grid">' +
+      Object.entries(sections)
+        .map(
+          ([title, items]) =>
+            '<section class="section ' +
+            title.toLowerCase() +
+            '"><div class="section-heading"><h3>' +
+            title +
+            '</h3><span class="section-dot" aria-hidden="true"></span></div>' +
+            (title === "Climate" ? this.climate() : "") +
+            '<div class="metrics">' +
+            fields(items) +
+            "</div>" +
+            (title === "Energy" && this.cfg.show_history
+              ? '<div class="history"><div class="section-heading"><h4>Recorded energy</h4><label class="history-period">Period <select id="history-hours">' +
+                [6, 24, 168]
+                  .map(
+                    (h) =>
+                      '<option value="' +
+                      h +
+                      '" ' +
+                      (Number(this.cfg.history_hours) === h ? "selected" : "") +
+                      ">" +
+                      (h === 168 ? "7 days" : h + " hours") +
+                      "</option>",
+                  )
+                  .join("") +
+                "</select></label></div>" +
+                historyKeys
+                  .map((k, i) =>
+                    this.graph(
+                      k,
+                      [
+                        "State of charge",
+                        "Charging power",
+                        "Discharge power",
+                        "Battery energy",
+                      ][i],
+                    ),
+                  )
+                  .join("") +
+                "<small>Recorded measurements · gaps indicate unavailable data</small></div>"
+              : "") +
+            "</section>",
+        )
+        .join("") +
+      (this.cfg.show_location ? locationMarkup : "") +
+      '</div><footer><a href="' +
+      new URL("./ASSET-NOTICES.md", import.meta.url).href +
+      '" target="_blank" rel="noopener">3D model credits & licences</a><span>Ocean Control Centre · development preview</span></footer></ha-card>';
+    if (this.cfg.enable_3d) this.syncTwin();
+    if (this.cfg.show_location) this.syncMap();
+    const remote = this.shadowRoot.querySelector(".remote");
+    if (remote) {
+      remote.open = !!this.remoteOpen;
+      remote.addEventListener("toggle", () => {
+        this.remoteOpen = remote.open;
+      });
+    }
+    this.shadowRoot
+      .querySelector("#load-map")
+      ?.addEventListener("click", () => {
+        this.mapAllowed = true;
+        this.render();
+      });
+    this.shadowRoot
+      .querySelector("#history-hours")
+      ?.addEventListener("change", (e) => {
+        this.cfg.history_hours = Number(e.target.value);
+        this.loadHistory(true);
+        this.render();
+      });
+    this.shadowRoot
+      .querySelector("#vehicle")
+      ?.addEventListener("change", (e) => {
+        this.disposeTwin();
+        this.device = e.target.value || null;
+        this.history = {};
+        this.historyToken++;
+        this.historyLoading = false;
+        this.historyStamp = 0;
+        this.mapAllowed = false;
+        this.mapCard = null;
+        this.notice = "";
+        this.loadHistory();
+        this.render();
+      });
+    this.shadowRoot.querySelectorAll("[data-detail]").forEach((b) =>
+      b.addEventListener("click", () =>
+        this.dispatchEvent(
+          new CustomEvent("hass-more-info", {
+            detail: { entityId: b.dataset.detail },
+            bubbles: true,
+            composed: true,
+          }),
+        ),
+      ),
+    );
+    this.shadowRoot
+      .querySelectorAll("[data-key]")
+      .forEach((b) =>
+        b.addEventListener("click", () =>
+          this.command("button", b.dataset.key, b.textContent, "press"),
+        ),
+      );
+    this.shadowRoot
+      .querySelectorAll("[data-steer]")
+      .forEach((b) =>
+        b.addEventListener("click", () =>
+          this.command(
+            "switch",
+            "steering_wheel_heat",
+            b.textContent,
+            "turn_" + b.dataset.steer,
+          ),
+        ),
+      );
+    if (focusKey)
+      this.shadowRoot
+        .querySelector('[data-key="' + CSS.escape(focusKey) + '"]')
+        ?.focus();
   }
 }
-if(!customElements.get('ocean-control-centre'))customElements.define('ocean-control-centre',OceanControlCentre);
-window.customCards=window.customCards||[];
-if(!window.customCards.some(c=>c.type==='ocean-control-centre'))window.customCards.push({type:'ocean-control-centre',name:'Ocean Control Centre',description:'Fisker Ocean vehicle dashboard'});
+if (!customElements.get("ocean-control-centre"))
+  customElements.define("ocean-control-centre", OceanControlCentre);
+window.customCards = window.customCards || [];
+if (!window.customCards.some((c) => c.type === "ocean-control-centre"))
+  window.customCards.push({
+    type: "ocean-control-centre",
+    name: "Ocean Control Centre",
+    description: "Fisker Ocean vehicle dashboard",
+  });
 
 /* Catalogue data adapted from fisker-ocean-3d-model v3.0.0, CC BY 4.0.
    https://github.com/jdebardi/fisker-ocean-3d-model
    Original model: LagzDesign, https://sketchfab.com/3d-models/fisker-ocean-low-poly-f506bfe876864c04b68bdfc59070739a
    https://creativecommons.org/licenses/by/4.0/ */
-const paintOptions = [["Great White","#e7e8e3"],["Night Drive","#10151b"],["Blue Planet","#245c99"],["Big Sur Blue","#4b627b"],["Silver Lining","#a5adb6"],["Horizon Gray","#69747d"],["Mariana","#202e40"],["Sun Soaked","#a28368"],["Sea Grass","#4d5c50"],["Red Planet","#a51e2c"],["Stealth Green","#485247"],["Black Pearl","#121a25"],["Marine Layer","#d7e0e9"],["Solar Orange","#d36529"]];
-const wheelOptions = [["22 inch F3a SlipStream","F3A_22"],["22 inch F3b SlipStream Black","F3B_22"],["22 inch F5a AirGlider","F5A_22"],["22 inch F5b AirGlider Black","F5B_22"],["22 inch F6 Vortex","F6_22"],["20 inch F7 AeroStealth","F7_20"]];
+const paintOptions = [
+  ["Great White", "#e7e8e3"],
+  ["Night Drive", "#10151b"],
+  ["Blue Planet", "#245c99"],
+  ["Big Sur Blue", "#4b627b"],
+  ["Silver Lining", "#a5adb6"],
+  ["Horizon Gray", "#69747d"],
+  ["Mariana", "#202e40"],
+  ["Sun Soaked", "#a28368"],
+  ["Sea Grass", "#4d5c50"],
+  ["Red Planet", "#a51e2c"],
+  ["Stealth Green", "#485247"],
+  ["Black Pearl", "#121a25"],
+  ["Marine Layer", "#d7e0e9"],
+  ["Solar Orange", "#d36529"],
+];
+const wheelOptions = [
+  ["22 inch F3a SlipStream", "F3A_22"],
+  ["22 inch F3b SlipStream Black", "F3B_22"],
+  ["22 inch F5a AirGlider", "F5A_22"],
+  ["22 inch F5b AirGlider Black", "F5B_22"],
+  ["22 inch F6 Vortex", "F6_22"],
+  ["20 inch F7 AeroStealth", "F7_20"],
+];
 class OceanControlCentreEditor extends HTMLElement {
-  constructor(){super();this.attachShadow({mode:'open'});this.cfg={};this.devices=[];this.loading=false;}
-  setConfig(cfg){this.cfg={demo:false,remote_controls:false,steering:'rhd',colour:'#46515c',wheel:'F3A_22',enable_3d:false,...cfg};this.render();}
-  set hass(h){this._hass=h;if(!this.loading&&!this.loaded)this.discover();}
-  async discover(){
-    this.loading=true;
-    try{
-      const [rows,devices]=await Promise.all([this._hass.callWS({type:'config/entity_registry/list'}),this._hass.callWS({type:'config/device_registry/list'})]);
-      const ids=new Set(rows.filter(r=>r.platform==='ocean_pulse'&&r.device_id).map(r=>r.device_id));
-      this.devices=devices.filter(d=>ids.has(d.id));this.loaded=true;
-    }catch(e){this.error='Vehicle discovery unavailable; check permissions.';this.loaded=true;}
-    finally{this.loading=false;this.render();}
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this.cfg = {};
+    this.devices = [];
+    this.loading = false;
   }
-  change(key,value){const next={...this.cfg,[key]:value};if(key==='device_id'&&!value)delete next.device_id;this.cfg=next;this.dispatchEvent(new CustomEvent('config-changed',{detail:{config:next},bubbles:true,composed:true}));this.render();}
-  render(){
-    const opts=(items,current)=>items.map(([name,value])=>'<option value="'+esc(value)+'" '+(current===value?'selected':'')+'>'+esc(name)+'</option>').join('');
-    const deviceOptions=[['Automatic / choose on card',''],...this.devices.map(d=>[d.name_by_user||d.name||'Ocean',d.id])];
-    if(this.cfg.device_id&&!this.devices.some(d=>d.id===this.cfg.device_id))deviceOptions.push(['Previously selected vehicle',this.cfg.device_id]);
-    const colour=/^#[0-9a-f]{6}$/i.test(this.cfg.colour)?this.cfg.colour:'#46515c';
-    this.shadowRoot.innerHTML='<style>:host{display:block;color:var(--primary-text-color)}label{display:grid;gap:6px;margin:16px 0}select,input{font:inherit;color:inherit;background:var(--card-background-color);border:1px solid var(--divider-color);padding:8px;border-radius:6px}input[type=checkbox]{width:20px;height:20px}.check{display:flex;align-items:center;gap:8px}small{color:var(--secondary-text-color)}</style><label>Vehicle<select data-key="device_id">'+opts(deviceOptions,this.cfg.device_id||'')+'</select></label><small>'+esc(this.error||'')+'</small><label>Paint preset<select data-key="colour">'+opts([['Custom',colour],...paintOptions],paintOptions.some(p=>p[1]===colour)?colour:colour)+'</select></label><label>Custom paint<input type="color" data-key="colour" value="'+colour+'"></label><label>Wheels (3D renderer)<select data-key="wheel">'+opts(wheelOptions,this.cfg.wheel)+'</select></label><label>Driving position<select data-key="steering">'+opts([['Right-hand drive','rhd'],['Left-hand drive','lhd']],this.cfg.steering)+'</select></label><label class="check"><input type="checkbox" data-key="enable_3d" '+(this.cfg.enable_3d?'checked':'')+'>Enable 3D vehicle (requires built assets)</label><label class="check"><input type="checkbox" data-key="demo" '+(this.cfg.demo?'checked':'')+'>Demo mode (no real commands)</label><label class="check"><input type="checkbox" data-key="remote_controls" '+(this.cfg.remote_controls?'checked':'')+'>Enable remote commands with confirmation</label>';
-    this.shadowRoot.querySelectorAll('[data-key]').forEach(el=>el.addEventListener('change',()=>this.change(el.dataset.key,el.type==='checkbox'?el.checked:el.value)));
+  setConfig(cfg) {
+    this.cfg = { ...defaults, ...cfg };
+    this.render();
+  }
+  set hass(h) {
+    this._hass = h;
+    if (!this.loading && !this.loaded) this.discover();
+  }
+  async discover() {
+    this.loading = true;
+    try {
+      const [rows, devices] = await Promise.all([
+        this._hass.callWS({ type: "config/entity_registry/list" }),
+        this._hass.callWS({ type: "config/device_registry/list" }),
+      ]);
+      const ids = new Set(
+        rows
+          .filter((r) => r.platform === "ocean_pulse" && r.device_id)
+          .map((r) => r.device_id),
+      );
+      this.devices = devices.filter((d) => ids.has(d.id));
+      this.loaded = true;
+    } catch (e) {
+      this.error = "Vehicle discovery unavailable; check permissions.";
+      this.loaded = true;
+    } finally {
+      this.loading = false;
+      this.render();
+    }
+  }
+  change(key, value) {
+    const next = { ...this.cfg, [key]: value };
+    if (key === "device_id" && !value) delete next.device_id;
+    this.cfg = next;
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config: next },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    this.render();
+  }
+  render() {
+    const opts = (items, current) =>
+      items
+        .map(
+          ([name, value]) =>
+            '<option value="' +
+            esc(value) +
+            '" ' +
+            (current === value ? "selected" : "") +
+            ">" +
+            esc(name) +
+            "</option>",
+        )
+        .join("");
+    const deviceOptions = [
+      ["Automatic / choose on card", ""],
+      ...this.devices.map((d) => [d.name_by_user || d.name || "Ocean", d.id]),
+    ];
+    if (
+      this.cfg.device_id &&
+      !this.devices.some((d) => d.id === this.cfg.device_id)
+    )
+      deviceOptions.push(["Previously selected vehicle", this.cfg.device_id]);
+    const colour = /^#[0-9a-f]{6}$/i.test(this.cfg.colour)
+      ? this.cfg.colour
+      : "#46515c";
+    this.shadowRoot.innerHTML =
+      '<style>:host{display:block;color:var(--primary-text-color)}label{display:grid;gap:6px;margin:16px 0}select,input{font:inherit;color:inherit;background:var(--card-background-color);border:1px solid var(--divider-color);padding:8px;border-radius:6px}input[type=checkbox]{width:20px;height:20px}.check{display:flex;align-items:center;gap:8px}small{color:var(--secondary-text-color)}</style><label>Vehicle<select data-key="device_id">' +
+      opts(deviceOptions, this.cfg.device_id || "") +
+      "</select></label><small>" +
+      esc(this.error || "") +
+      '</small><label>Paint preset<select data-key="colour">' +
+      opts(
+        [["Custom", colour], ...paintOptions],
+        paintOptions.some((p) => p[1] === colour) ? colour : colour,
+      ) +
+      '</select></label><label>Custom paint<input type="color" data-key="colour" value="' +
+      colour +
+      '"></label><label>Wheels (3D renderer)<select data-key="wheel">' +
+      opts(wheelOptions, this.cfg.wheel) +
+      '</select></label><label>Driving position<select data-key="steering">' +
+      opts(
+        [
+          ["Right-hand drive", "rhd"],
+          ["Left-hand drive", "lhd"],
+        ],
+        this.cfg.steering,
+      ) +
+      '</select></label><label class="check"><input type="checkbox" data-key="enable_3d" ' +
+      (this.cfg.enable_3d ? "checked" : "") +
+      '>Interactive 3D vehicle</label><label>History period<select data-key="history_hours">' +
+      opts(
+        [
+          ["6 hours", 6],
+          ["24 hours", 24],
+          ["7 days", 168],
+        ],
+        Number(this.cfg.history_hours),
+      ) +
+      '</select></label><label class="check"><input type="checkbox" data-key="show_history" ' +
+      (this.cfg.show_history ? "checked" : "") +
+      '>Embedded energy history</label><label class="check"><input type="checkbox" data-key="show_location" ' +
+      (this.cfg.show_location ? "checked" : "") +
+      '>Location section (map requires a click)</label><label class="check"><input type="checkbox" data-key="demo" ' +
+      (this.cfg.demo ? "checked" : "") +
+      '>Demo mode (no real commands)</label><label class="check"><input type="checkbox" data-key="remote_controls" ' +
+      (this.cfg.remote_controls ? "checked" : "") +
+      ">Enable remote commands with confirmation</label>";
+    this.shadowRoot
+      .querySelectorAll("[data-key]")
+      .forEach((el) =>
+        el.addEventListener("change", () =>
+          this.change(
+            el.dataset.key,
+            el.type === "checkbox"
+              ? el.checked
+              : el.dataset.key === "history_hours"
+                ? Number(el.value)
+                : el.value,
+          ),
+        ),
+      );
   }
 }
-if(!customElements.get('ocean-control-centre-editor'))customElements.define('ocean-control-centre-editor',OceanControlCentreEditor);
+if (!customElements.get("ocean-control-centre-editor"))
+  customElements.define(
+    "ocean-control-centre-editor",
+    OceanControlCentreEditor,
+  );

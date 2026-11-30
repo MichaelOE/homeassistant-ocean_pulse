@@ -1,25 +1,297 @@
-import { chromium } from 'playwright';
-import assert from 'node:assert/strict';
-import {mkdir} from 'node:fs/promises';
-const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+const browser = await chromium.launch({
+  headless: true,
+  args: [
+    "--use-gl=angle",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+  ],
+});
 try {
- await mkdir('test-results',{recursive:true});
- for(const viewport of [{width:1280,height:1000},{width:390,height:844}]){
-  const page=await browser.newPage({viewport});
-  const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('http://127.0.0.1:8765/demo.html');
-  const card=page.locator('ocean-control-centre');
-  await card.getByText('72 %',{exact:true}).first().waitFor();
-  await page.waitForFunction(()=>{const c=document.querySelector('#card');return c?.twin?.asset && !c.twinHost.hidden;},{},{timeout:30000});
-  assert.equal(await page.evaluate(()=>document.querySelector('#card').twin.nodes.has('Hinge_Door_FL')),true);
-  await page.getByText('Simulated vehicle telemetry',{exact:true}).click();
-  await page.locator('#simulation input[data-key="DOOR_FL_OPEN"]').check();
-  await page.waitForFunction(()=>document.querySelector('#card').twin.current.FL>.95);
-  assert.equal(await page.evaluate(()=>document.querySelector('#card').value('DOOR_FL_OPEN')),'Open');
-  await card.getByRole('button',{name:'Unlock',exact:true}).click();
-  await card.getByText('Demo: Unlock simulated. No vehicle command sent.').waitFor();
-  await page.screenshot({path:'test-results/demo-'+viewport.width+'.png',fullPage:true});
-  assert.deepEqual(errors,[]);
+  await mkdir("test-results", { recursive: true });
+  for (const viewport of [
+    { width: 1440, height: 1050 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+  ]) {
+    const page = await browser.newPage({ viewport });
+    const errors = [],
+      external = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("request", (r) => {
+      if (
+        /^https?:/.test(r.url()) &&
+        !r.url().startsWith("http://127.0.0.1:8765/")
+      )
+        external.push(r.url());
+    });
+    await page.goto("http://127.0.0.1:8765/demo.html");
+    const card = page.locator("ocean-control-centre");
+    await card.getByText("72 %", { exact: true }).first().waitFor();
+    await page.waitForFunction(
+      () => {
+        const c = document.querySelector("#card");
+        return c?.twin?.asset && !c.twinHost.hidden;
+      },
+      {},
+      { timeout: 30000 },
+    );
+    assert.equal(
+      await page.evaluate(() =>
+        document.querySelector("#card").twin.nodes.has("Hinge_Door_FL"),
+      ),
+      true,
+    );
+    await card.locator("canvas").scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: "test-results/demo-" + viewport.width + ".png",
+      fullPage: true,
+    });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+      "No horizontal page overflow",
+    );
+    assert.equal(await card.locator(".chart svg").count(), 4);
+    assert.equal(await card.locator(".demo-map").count(), 1);
+    // Actual transforms, independent pivots, and both ends of each animation.
+    await page
+      .getByText("Simulated vehicle telemetry", { exact: true })
+      .click();
+    for (const [key, pivot, current] of [
+      ["DOOR_FL_OPEN", "Hinge_Door_FL", "FL"],
+      ["DOOR_FR_OPEN", "Hinge_Door_FR", "FR"],
+      ["DOOR_RL_OPEN", "Hinge_Door_RL", "RL"],
+      ["DOOR_RR_OPEN", "Hinge_Door_RR", "RR"],
+      ["TRUNK_OPEN", "Hinge_Tailgate", "hatch"],
+    ]) {
+      await page.locator('#simulation input[data-key="' + key + '"]').check();
+      await card.locator("canvas").scrollIntoViewIfNeeded();
+      await page.waitForFunction(
+        (k) => document.querySelector("#card").twin.current[k] > 0.95,
+        current,
+      );
+      assert.equal(
+        await page.evaluate((n) => {
+          const t = document.querySelector("#card").twin;
+          return t.nodes.get(n).quaternion.angleTo(t.rest.get(n).q) > 0.5;
+        }, pivot),
+        true,
+      );
+      await page.locator('#simulation input[data-key="' + key + '"]').uncheck();
+      await card.locator("canvas").scrollIntoViewIfNeeded();
+      await page.waitForFunction(
+        (k) => document.querySelector("#card").twin.current[k] < 0.05,
+        current,
+      );
+    }
+    await page.locator('#simulation input[data-key="LOCK_STATUS"]').check();
+    await card.locator("canvas").scrollIntoViewIfNeeded();
+    await page.waitForFunction(
+      () => document.querySelector("#card").twin.current.handles > 0.95,
+    );
+    // Changing all factory wheels keeps one geometry family at each hub.
+    for (const wheel of [
+      "F3A_22",
+      "F3B_22",
+      "F5A_22",
+      "F5B_22",
+      "F6_22",
+      "F7_20",
+    ]) {
+      assert.equal(
+        await page.evaluate((wheel) => {
+          const t = document.querySelector("#card").twin;
+          t.update({ ...t.values, wheel });
+          return ["FL", "FR", "RL", "RR"].every(
+            (k) =>
+              ["F3", "F5", "F6", "F7"].filter(
+                (f) => t.nodes.get("WheelStyle_" + f + "_" + k).visible,
+              ).length === 1,
+          );
+        }, wheel),
+        true,
+      );
+    }
+    await card.getByText("Vehicle controls", { exact: true }).click();
+    await card.getByRole("button", { name: "Unlock", exact: true }).click();
+    await card
+      .getByText("Demo: Unlock simulated. No vehicle command sent.")
+      .waitFor();
+    // Layout follows driving position.
+    for (const steering of ["lhd", "rhd"]) {
+      await page.evaluate((steering) => {
+        const c = document.querySelector("#card");
+        c.cfg.steering = steering;
+        c.render();
+      }, steering);
+      assert.equal(
+        await card
+          .locator(".cabin-front .seat")
+          .first()
+          .getAttribute("data-seat"),
+        steering === "lhd" ? "SEAT_HEAT_DRIVER" : "SEAT_HEAT_PASSENGER",
+      );
+    }
+    await page.getByRole("button", { name: "Switch light / dark" }).click();
+    await page.screenshot({
+      path: "test-results/demo-light-" + viewport.width + ".png",
+      fullPage: true,
+    });
+    assert.deepEqual(errors, []);
+    assert.deepEqual(
+      external,
+      [],
+      "Standalone demo never requests external services",
+    );
+    await page.close();
+  }
+  // Exercise the HA-facing path with synthetic registries, state history and a
+  // native-map stand-in. No real HA instance, identifiers or services are used.
+  const live = await browser.newPage({
+    viewport: { width: 1280, height: 900 },
+  });
+  await live.goto("http://127.0.0.1:8765/demo.html");
+  await live.evaluate(async () => {
+    const c = document.querySelector("#card");
+    c.setConfig({ enable_3d: false, remote_controls: true });
+    const specs = [
+      ["sensor", "SOC"],
+      ["sensor", "RANGE"],
+      ["sensor", "last_update"],
+      ["binary_sensor", "LOCK_STATUS"],
+      ["binary_sensor", "DOOR_FL_OPEN"],
+      ["button", "doors_unlock"],
+      ["device_tracker", "device_location"],
+    ];
+    const rows = specs.flatMap(([domain, key]) =>
+      ["a", "b"].map((device) => ({
+        entity_id: domain + ".renamed_" + key.toLowerCase() + "_" + device,
+        device_id: device,
+        platform: "ocean_pulse",
+        unique_id: "SYNTHETIC_" + key,
+      })),
+    );
+    window.serviceCalls = [];
+    window.apiCalls = [];
+    window.mapConfigs = [];
+    window.mockStates = {};
+    for (const r of rows)
+      window.mockStates[r.entity_id] = {
+        entity_id: r.entity_id,
+        state: r.entity_id.startsWith("button.")
+          ? "unknown"
+          : r.entity_id.includes("soc")
+            ? "72"
+            : r.entity_id.includes("last_update")
+              ? "2020-01-01T00:00:00Z"
+              : "unavailable",
+        attributes: {},
+      };
+    window.mockStates["device_tracker.renamed_device_location_a"] = {
+      entity_id: "device_tracker.renamed_device_location_a",
+      state: "not_home",
+      attributes: {
+        latitude: 0,
+        longitude: 0,
+        last_captured: "2020-01-01T00:00:00Z",
+      },
+    };
+    window.loadCardHelpers = async () => ({
+      createCardElement: (cfg) => {
+        window.mapConfigs.push(cfg);
+        const el = document.createElement("div");
+        el.textContent = "Synthetic native map";
+        return el;
+      },
+    });
+    window.mockHass = {
+      locale: { language: "en" },
+      states: window.mockStates,
+      callWS: async (q) =>
+        q.type.includes("entity_registry")
+          ? rows
+          : [
+              { id: "a", name_by_user: "Synthetic Ocean A" },
+              { id: "b", name_by_user: "Synthetic Ocean B" },
+            ],
+      callApi: async (method, url) => {
+        window.apiCalls.push(url);
+        return [
+          [
+            {
+              entity_id: "sensor.renamed_soc_a",
+              state: "50",
+              last_changed: "2026-01-01T00:00:00Z",
+            },
+            { state: "72", last_changed: "2026-01-01T01:00:00Z" },
+          ],
+        ];
+      },
+      callService: async (...args) => {
+        window.serviceCalls.push(args);
+      },
+    };
+    c.hass = window.mockHass;
+  });
+  const card = live.locator("ocean-control-centre");
+  await card.locator("#vehicle").selectOption("a");
+  await card.locator(".chart svg").waitFor();
+  assert.equal(
+    await card
+      .locator(".security")
+      .getByText("Locked", { exact: true })
+      .count(),
+    0,
+  );
+  await card.getByText("Stale / age unknown", { exact: true }).waitFor();
+  await card.getByRole("button", { name: "Show vehicle map" }).click();
+  await card.getByText("Synthetic native map", { exact: true }).waitFor();
+  assert.deepEqual(await live.evaluate(() => window.mapConfigs[0].entities), [
+    "device_tracker.renamed_device_location_a",
+  ]);
+  await card.getByText("Vehicle controls", { exact: true }).click();
+  live.once("dialog", (d) => d.dismiss());
+  await card.getByRole("button", { name: "Unlock", exact: true }).click();
+  assert.equal(await live.evaluate(() => window.serviceCalls.length), 0);
+  live.once("dialog", (d) => d.accept());
+  await card.getByRole("button", { name: "Unlock", exact: true }).click();
+  await card
+    .getByText("Command submitted. Check vehicle telemetry for confirmation.")
+    .waitFor();
+  assert.deepEqual(await live.evaluate(() => window.serviceCalls), [
+    ["button", "press", { entity_id: "button.renamed_doors_unlock_a" }],
+  ]);
+  // Switching vehicles clears the old vehicle's history and map permission.
+  await card.locator("#vehicle").selectOption("b");
+  assert.equal(
+    await card.getByText("Synthetic native map", { exact: true }).count(),
+    0,
+  );
+  await card
+    .getByText(
+      "No available GPS position. An unavailable tracker is never shown as a current location.",
+    )
+    .waitFor();
+  await live.close();
+
+  // Asset load failure must remain usable.
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.route("**/ocean-renderer.js", (r) => r.abort());
+  await page.goto("http://127.0.0.1:8765/demo.html");
+  await page
+    .locator("ocean-control-centre")
+    .getByText("3D assets unavailable · showing schematic")
+    .waitFor();
+  assert.equal(
+    await page.locator("ocean-control-centre .fallback svg").isVisible(),
+    true,
+  );
   await page.close();
- }
-}finally{await browser.close();}
+} finally {
+  await browser.close();
+}

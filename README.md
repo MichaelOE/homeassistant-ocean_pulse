@@ -54,3 +54,7 @@ After installing and restarting, go to **Settings → Devices & services → Add
 
 ## Known issues
 - None at the moment. Please [open an issue](https://github.com/MichaelOE/homeassistant-ocean_pulse/issues) if you find one.
+
+## Ocean Control Centre (optional development feature)
+
+The `feature/ocean-control-centre` branch includes a responsive 3D vehicle dashboard with a graphical editor, locally bundled model and renderer, energy history, climate cabin, location map and supported confirmed remote commands. A standalone synthetic preview can be evaluated without changing Home Assistant. See [installation, removal and acceptance](docs/ocean-control-centre-testing.md) and the [development checklist](docs/ocean-control-centre-checklist.md). Product approval and local HA acceptance are still required before a production merge.
