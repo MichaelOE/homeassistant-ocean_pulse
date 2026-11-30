@@ -20,6 +20,7 @@ class OceanControlCentre extends HTMLElement {
   setConfig(c){this.cfg={demo:false,remote_controls:false,steering:'rhd',colour:'#46515c',...c};this.device=this.cfg.device_id||null;this.rows=[];this.devices=[];this.loaded=false;this.notice='';this.generation++;this.render();this.discover();}
   set hass(h){const first=!this._hass;this._hass=h;if(first||!this.loaded)this.discover();if(!this.shadowRoot.activeElement)this.render();}
   getCardSize(){return 8;}
+  static getConfigElement(){return document.createElement('ocean-control-centre-editor');}
   static getStubConfig(){return {demo:true,remote_controls:false};}
   async discover(){
     if(!this.cfg||this.cfg.demo||!this._hass||this.loaded||this.loading===this.generation)return;
@@ -74,3 +75,34 @@ class OceanControlCentre extends HTMLElement {
 if(!customElements.get('ocean-control-centre'))customElements.define('ocean-control-centre',OceanControlCentre);
 window.customCards=window.customCards||[];
 if(!window.customCards.some(c=>c.type==='ocean-control-centre'))window.customCards.push({type:'ocean-control-centre',name:'Ocean Control Centre',description:'Fisker Ocean vehicle dashboard'});
+
+/* Catalogue data adapted from fisker-ocean-3d-model v3.0.0, CC BY 4.0.
+   https://github.com/jdebardi/fisker-ocean-3d-model
+   Original model: LagzDesign, https://sketchfab.com/3d-models/fisker-ocean-low-poly-f506bfe876864c04b68bdfc59070739a
+   https://creativecommons.org/licenses/by/4.0/ */
+const paintOptions = [["Great White","#e7e8e3"],["Night Drive","#10151b"],["Blue Planet","#245c99"],["Big Sur Blue","#4b627b"],["Silver Lining","#a5adb6"],["Horizon Gray","#69747d"],["Mariana","#202e40"],["Sun Soaked","#a28368"],["Sea Grass","#4d5c50"],["Red Planet","#a51e2c"],["Stealth Green","#485247"],["Black Pearl","#121a25"],["Marine Layer","#d7e0e9"],["Solar Orange","#d36529"]];
+const wheelOptions = [["22 inch F3a SlipStream","F3A_22"],["22 inch F3b SlipStream Black","F3B_22"],["22 inch F5a AirGlider","F5A_22"],["22 inch F5b AirGlider Black","F5B_22"],["22 inch F6 Vortex","F6_22"],["20 inch F7 AeroStealth","F7_20"]];
+class OceanControlCentreEditor extends HTMLElement {
+  constructor(){super();this.attachShadow({mode:'open'});this.cfg={};this.devices=[];this.loading=false;}
+  setConfig(cfg){this.cfg={demo:false,remote_controls:false,steering:'rhd',colour:'#46515c',wheel:'F3A_22',...cfg};this.render();}
+  set hass(h){this._hass=h;if(!this.loading&&!this.loaded)this.discover();}
+  async discover(){
+    this.loading=true;
+    try{
+      const [rows,devices]=await Promise.all([this._hass.callWS({type:'config/entity_registry/list'}),this._hass.callWS({type:'config/device_registry/list'})]);
+      const ids=new Set(rows.filter(r=>r.platform==='ocean_pulse'&&r.device_id).map(r=>r.device_id));
+      this.devices=devices.filter(d=>ids.has(d.id));this.loaded=true;
+    }catch(e){this.error='Vehicle discovery unavailable; check permissions.';this.loaded=true;}
+    finally{this.loading=false;this.render();}
+  }
+  change(key,value){const next={...this.cfg,[key]:value};if(key==='device_id'&&!value)delete next.device_id;this.cfg=next;this.dispatchEvent(new CustomEvent('config-changed',{detail:{config:next},bubbles:true,composed:true}));this.render();}
+  render(){
+    const opts=(items,current)=>items.map(([name,value])=>'<option value="'+esc(value)+'" '+(current===value?'selected':'')+'>'+esc(name)+'</option>').join('');
+    const deviceOptions=[['Automatic / choose on card',''],...this.devices.map(d=>[d.name_by_user||d.name||'Ocean',d.id])];
+    if(this.cfg.device_id&&!this.devices.some(d=>d.id===this.cfg.device_id))deviceOptions.push(['Previously selected vehicle',this.cfg.device_id]);
+    const colour=/^#[0-9a-f]{6}$/i.test(this.cfg.colour)?this.cfg.colour:'#46515c';
+    this.shadowRoot.innerHTML='<style>:host{display:block;color:var(--primary-text-color)}label{display:grid;gap:6px;margin:16px 0}select,input{font:inherit;color:inherit;background:var(--card-background-color);border:1px solid var(--divider-color);padding:8px;border-radius:6px}input[type=checkbox]{width:20px;height:20px}.check{display:flex;align-items:center;gap:8px}small{color:var(--secondary-text-color)}</style><label>Vehicle<select data-key="device_id">'+opts(deviceOptions,this.cfg.device_id||'')+'</select></label><small>'+esc(this.error||'')+'</small><label>Paint preset<select data-key="colour">'+opts([['Custom',colour],...paintOptions],paintOptions.some(p=>p[1]===colour)?colour:colour)+'</select></label><label>Custom paint<input type="color" data-key="colour" value="'+colour+'"></label><label>Wheels (reserved for 3D renderer)<select data-key="wheel">'+opts(wheelOptions,this.cfg.wheel)+'</select></label><label>Driving position<select data-key="steering">'+opts([['Right-hand drive','rhd'],['Left-hand drive','lhd']],this.cfg.steering)+'</select></label><label class="check"><input type="checkbox" data-key="demo" '+(this.cfg.demo?'checked':'')+'>Demo mode (no real commands)</label><label class="check"><input type="checkbox" data-key="remote_controls" '+(this.cfg.remote_controls?'checked':'')+'>Enable remote commands with confirmation</label>';
+    this.shadowRoot.querySelectorAll('[data-key]').forEach(el=>el.addEventListener('change',()=>this.change(el.dataset.key,el.type==='checkbox'?el.checked:el.value)));
+  }
+}
+if(!customElements.get('ocean-control-centre-editor'))customElements.define('ocean-control-centre-editor',OceanControlCentreEditor);
