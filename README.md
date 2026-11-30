@@ -18,6 +18,11 @@ The integration polls the cloud service at regular intervals for updated values.
 
 <img width="407" height="2005" alt="billede" src="https://github.com/user-attachments/assets/8f5a139c-fca7-48b6-aed6-e25a328edf83" />
 
+### Controls
+
+<img width="405" height="539" alt="billede" src="https://github.com/user-attachments/assets/bd02a748-f56b-4316-8cc5-be098a625fe3" />
+
+
 ## Ocean Control Centre
 
 Setup adds an **Ocean** dashboard to the Home Assistant sidebar with a full-width card already configured for live telemetry. It uses the integration's existing vehicle connection: no second account, pairing or polling loop is needed.
