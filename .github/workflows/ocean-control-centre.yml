@@ -1,0 +1,30 @@
+name: Ocean Control Centre development build
+on:
+  push:
+    branches: [feature/ocean-control-centre]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check card and run unit tests
+        run: |
+          node --input-type=module --check < custom_components/ocean_pulse/frontend/ocean-control-centre.js
+          node --test tests/ocean-frontend.test.mjs
+          python -m compileall -q custom_components/ocean_pulse
+      - name: Build local 3D assets
+        run: bash scripts/build-ocean-frontend.sh
+      - name: Upload standalone card and integration
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocean-control-centre-development
+          path: |
+            custom_components/ocean_pulse/
+            docs/ocean-control-centre-testing.md
+          if-no-files-found: error
