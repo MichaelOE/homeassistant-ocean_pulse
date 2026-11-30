@@ -92,12 +92,25 @@ try {
     assert.equal(await card.locator(".chart svg").count(), 4);
     assert.equal(await card.locator(".demo-map").count(), 1);
     await checkSeatColours(card);
-    assert.equal(await card.locator(".cabin .cabin-temperature").count(), 1);
+    assert.equal(
+      await card.locator(".cabin-airflow .cabin-temperature").count(),
+      1,
+    );
     assert.equal(
       await card
         .locator('.climate-temperatures [data-symbol="outside"]')
         .count(),
       1,
+    );
+    assert.equal(
+      await card.locator('.climate-temperatures [data-symbol="power"]').count(),
+      1,
+    );
+    assert.equal(
+      await card
+        .locator(".cabin-airflow .climate-systems .visual-readout")
+        .count(),
+      2,
     );
     assert.equal(
       await card
