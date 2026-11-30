@@ -18,7 +18,7 @@ The cog beside the connection pill opens Home Assistant's card editor for admini
 
 ## Installation and setup
 
-Install **Ocean Pulse** through Home Assistant Marketplace or HACS. If it is not listed, add `https://github.com/MichaelOE/homeassistant-ocean_pulse` as an Integration custom repository. To test this fork's integrated beta, use `https://github.com/jdebardi/homeassistant-ocean_pulse`, enable prereleases and select **v1.2.6b12**. In Marketplace, version selection is under **Menu → Install another version**.
+Install **Ocean Pulse** through Home Assistant Marketplace or HACS. If it is not listed, add `https://github.com/MichaelOE/homeassistant-ocean_pulse` as an Integration custom repository.
 
 1. Install the integration and restart Home Assistant.
 2. For a **new installation**, open **Settings → Devices & services → Add integration → Ocean Pulse**. In the [Pulse dashboard](https://www.oceanlinkpulse.com), choose **Pair a phone → Create pairing code**. Enter that code, your vehicle VIN and the alias used for entity names.
@@ -26,12 +26,6 @@ Install **Ocean Pulse** through Home Assistant Marketplace or HACS. If it is not
 4. Refresh the browser and open **Ocean** in the sidebar. If you have several vehicles, select one in the card or its editor. Review RHD/LHD and appearance settings using the cog.
 
 The dashboard reads existing HA entities and calls their existing supported services. The backend continues polling the cloud service at its configured intervals. Recorder must be enabled and recording the energy entities to populate history. A new installation may need time to collect history.
-
-### Moving from the separate b8–b11 test package
-
-**b12 is the integrated `ocean_pulse` package.** b8–b11 used a temporary, separate `ocean_control_centre` component so they could be tested alongside an existing paired integration. They are different Marketplace domains; b12 is not an in-place update of that temporary package.
-
-Keep the original paired Ocean Pulse entry. Remove only the separate **Ocean Control Centre** test entry/package and its `/ocean_control_centre/ocean-control-centre.js` resource before using the integrated dashboard. Preserve any custom card settings you want to copy. Do not remove the original Ocean Pulse entry or its pairing data to resolve a Marketplace repository-ownership warning. The safest path for an existing upstream installation is to update it through the original repository after the maintainer accepts and releases the changes. See [testing and migration](docs/ocean-control-centre-testing.md).
 
 ### Manual dashboard fallback
 

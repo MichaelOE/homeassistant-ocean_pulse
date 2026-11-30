@@ -4,7 +4,7 @@
 
 This repository ships Ocean Pulse's existing `ocean_pulse` Home Assistant integration and the bundled Ocean Control Centre dashboard. Read README.md, docs/ocean-control-centre.md, docs/ocean-control-centre-testing.md and docs/releasing.md before changing the relevant area. Follow the maintainer's explicit task and authorisations; do not infer permission to publish, merge or send real car commands from this file.
 
-Preserve existing pairing/config entries, credentials, token rotation, coordinator/polling behaviour, entity unique IDs and service targets. Never request, log, commit or upload real tokens, pairing codes, VINs, precise vehicle locations or live telemetry. Use synthetic fixtures. Do not remove a paired integration to fix a Marketplace ownership problem. Historical b8–b11 `ocean_control_centre` wrappers are separate test packages and must not be merged as a second component directory.
+Preserve existing pairing/config entries, credentials, token rotation, coordinator/polling behaviour, entity unique IDs and service targets. Never request, log, commit or upload real tokens, pairing codes, VINs, precise vehicle locations or live telemetry. Use synthetic fixtures. Do not remove a paired integration to fix a Marketplace ownership problem. Ship only the original ocean_pulse component; do not add a parallel test wrapper as a second component directory.
 
 ## Dashboard changes
 
