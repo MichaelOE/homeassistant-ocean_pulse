@@ -1,16 +1,27 @@
-# Selecting the test prerelease in HACS
+# Selecting the test prerelease in Marketplace or HACS
 
-Add https://github.com/jdebardi/homeassistant-ocean_pulse as a custom repository of type Integration. No HACS directory registration is required.
+Use https://github.com/jdebardi/homeassistant-ocean_pulse as the custom integration repository. Inclusion in the public directory is not required.
 
-If HACS shows c67cff1, it is offering the unchanged main branch, which does not contain Ocean Control Centre. A fork containing only prereleases can be classified as commit-only and hide the version selector in the HACS download dialog.
+## Home Assistant Marketplace: Install button
 
-The original unchanged main code is now published separately as the normal v1.2.5 release to enable version selection. This is the previous integration, not the dashboard test version.
+The Marketplace install confirmation does not contain version selection by default. Use the repository page's menu instead:
 
-1. In HACS, open this fork's Ocean Pulse entry and choose the three-dot menu → Update information.
-2. Open the three-dot menu → Redownload (or Download for a new install).
-3. Expand Need a different version? and choose v1.2.6b7 from Release. Older HACS versions may instead provide Show beta versions.
-4. Confirm the dialog explicitly says v1.2.6b7, then download and restart HA. Refresh the browser.
+1. Cancel the normal Install dialog if it offers v1.2.5 or c67cff1.
+2. On the Ocean Pulse repository page, open Menu → Install another version.
+3. Select the Version field and choose v1.2.6b7, labelled Pre-release.
+4. Confirm the dialog explicitly says it will install v1.2.6b7, then select Install.
+5. Restart Home Assistant and refresh the browser.
 
-The full integration and local frontend are included. Main and upstream are unchanged. If release selection is still missing, close and reopen the HACS page after updating its information; do not install c67cff1 expecting the dashboard.
+This route was verified directly in the user's Marketplace UI. Selecting the version does not install it. Menu → Include pre-releases is also available on this screen.
 
-References: https://www.hacs.xyz/docs/faq/custom_repositories/ and https://www.hacs.xyz/docs/use/repositories/dashboard/. The HACS frontend download dialog uses commit/version classification to decide whether to show its version-selection expansion panel.
+## HACS interface: Download/Redownload button
+
+For the separate HACS download dialog: Update information → Redownload (or Download) → Need a different version? → Release → v1.2.6b7. Older HACS versions may instead provide Show beta versions. Do not look for this expansion panel in the native Marketplace Install confirmation above.
+
+## Version names
+
+- c67cff1 is the unchanged main commit and does not contain Ocean Control Centre.
+- v1.2.5 is the same original integration, published normally on this fork to support release-based selection. It is not the dashboard test version.
+- v1.2.6b7 is the complete tested Ocean Control Centre prerelease, with the integration and bundled frontend. Main and upstream are unchanged.
+
+References for the HACS interface: https://www.hacs.xyz/docs/faq/custom_repositories/ and https://www.hacs.xyz/docs/use/repositories/dashboard/. The Marketplace path above is based on the observed installed UI, whose controls differ from those HACS documentation pages.

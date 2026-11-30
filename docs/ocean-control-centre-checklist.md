@@ -139,3 +139,7 @@ Final screenshot QA refinement: corrected heated-seat icon colour specificity so
 ## HACS fork release selection
 
 HACS showed only c67cff1 from unchanged main because this fork initially contained only prereleases. The current HACS download dialog hides version selection for commit-only repositories. Published original v1.2.5 as a normal release at unchanged c67cff1, leaving main and the b7 prerelease unchanged. [Publication run 46351657613](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46351657613) and [validation 46351657519](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46351657519) passed. The normal release is verified non-draft/non-prerelease, pointing at c67cff1. Users should Update information, Redownload, expand Need a different version?, then choose Release v1.2.6b7. Custom repository registration is sufficient; inclusion in the HACS directory is unnecessary. See hacs-fork-installation.md.
+
+## Verified Marketplace install route
+
+The user’s screenshot and Safari UI showed native Home Assistant Marketplace (/marketplace/repository/1477223966), not the HACS download dialog used by the earlier instructions. Its default Install confirmation has no version selector. Verified Menu → Install another version → Version; the list contains v1.2.6b7 and the other prereleases. Selected b7 and verified the confirmation explicitly says v1.2.6b7. Install was not pressed and no HA installation or restart was performed. Updated hacs-fork-installation.md to distinguish both UI routes.
