@@ -399,3 +399,39 @@ test("boot action follows confirmed telemetry and demo activation toggles both w
     /data-label="Activate boot"/,
   );
 });
+
+test("visual security never treats missing telemetry as locked or closed", () => {
+  const c = {
+    cfg: { colour: "#a5adb6", steering: "rhd" },
+    state: () => null,
+    value: () => "—",
+  };
+  c.visualReadout = (...args) =>
+    OceanControlCentre.prototype.visualReadout.call(c, ...args);
+  c.car = () => OceanControlCentre.prototype.car.call(c);
+  const html = OceanControlCentre.prototype.security.call(c);
+  assert.doesNotMatch(html, /Locked|Closed|is-secure/);
+  assert.equal((html.match(/<strong>Unknown<\/strong>/g) || []).length, 6);
+  assert.equal((html.match(/data-symbol="unknown"/g) || []).length, 6);
+});
+test("visual climate has distinct HVAC symbols and preserves RHD cabin layout", () => {
+  const c = { cfg: { steering: "rhd" }, state: () => null, value: () => "—" };
+  c.visualReadout = (...args) =>
+    OceanControlCentre.prototype.visualReadout.call(c, ...args);
+  const html = OceanControlCentre.prototype.climate.call(c);
+  for (const icon of [
+    "fan",
+    "snowflake",
+    "frontDefrost",
+    "rearDefrost",
+    "recirculation",
+    "steering",
+    "temperature",
+  ])
+    assert.match(html, new RegExp('data-symbol="' + icon + '"'));
+  assert.ok(
+    html.indexOf('data-seat="SEAT_HEAT_PASSENGER"') <
+      html.indexOf('data-seat="SEAT_HEAT_DRIVER"'),
+  );
+  assert.doesNotMatch(html, /♨|◉/);
+});

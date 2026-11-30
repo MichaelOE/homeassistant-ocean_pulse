@@ -67,3 +67,11 @@ The first new build (46337179818) failed because Playwright 1.58.2 does not supp
 - Matching local SVG icons and one uniform button grid across climate, lock, boot, both front seats and steering heating; equal dimensions checked at desktop/tablet/mobile widths.
 - Ordinary wheel input scrolls the dashboard instead of zooming. Trackpad Ctrl+wheel pinch and touchscreen pinch remain available, plus accessible keyboard zoom. Middle-button dolly is disabled. Caption now says pinch to zoom.
 - Final combined iteration verification: pending Actions.
+
+## Visual Climate and Security panels
+
+- Climate is an integrated cabin illustration with positioned driver/passenger setpoints, seat intensity bars, a steering heater, front/rear defrost, airflow, recirculation, cabin/outside temperatures and HVAC status. The previous repeated metric list is removed.
+- Security is a vehicle diagram with positioned individual door status, lock indicator and boot readout. Missing telemetry is explicitly Unknown and stays grey; status readouts open the corresponding HA entity details.
+- Boot action/status artwork now uses a side view with a raised tailgate.
+- HVAC symbols use familiar automotive conventions: fan, snowflake, thermometer, recirculation, heated seat/steering wheel, curved windscreen defrost and rectangular rear-window defrost. Reference terminology: [ISO 2575](https://www.iso.org/standard/68409.html) and [ISO 7000](https://www.iso.org/standard/78717.html). The small SVG UI drawings are independently drawn; no ISO master artwork is bundled or conformance certification claimed.
+- Verification: pending final browser and Actions checks for the combined visual revision.

@@ -196,6 +196,7 @@ function resolve(rows, device, domain, key) {
   );
   return candidates.length === 1 ? candidates[0].entity_id : null;
 }
+// Independently drawn UI artwork using conventional automotive symbol forms.
 const controlIcon = (key) => {
   const paths = {
     climate:
@@ -203,23 +204,53 @@ const controlIcon = (key) => {
     lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
     unlock:
       '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2M12 14v3"/>',
-    boot: '<path d="m5 10 2-5h10l2 5v10H5V10Zm0 0h14M8 16h8M8 20v2m8-2v2M8 3l8-1"/>',
+    boot: '<path d="M2 16v-5l4-1 3-4h7M20 10l2 2v4h-2M8 16h8M9 6v5h9M16 6l5-3 2 3"/><circle cx="6" cy="16" r="2"/><circle cx="18" cy="16" r="2"/>',
     seat: '<path d="M6 4v8a4 4 0 0 0 4 4h7l2 4M6 20h10M10 4c3 2-2 3 1 5m4-5c3 2-2 3 1 5m4-5c3 2-2 3 1 5"/>',
     steering:
       '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="m4 8 6 3m10-3-6 3m-2 3v7"/>',
   };
-  const name = key.startsWith("cabin_")
-    ? "climate"
-    : key === "doors_lock"
-      ? "lock"
-      : key === "doors_unlock"
-        ? "unlock"
-        : key === "trunk_activate"
-          ? "boot"
-          : key === "steering_wheel_heat"
-            ? "steering"
-            : "seat";
-  return `<svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
+  Object.assign(paths, {
+    bootClosed:
+      '<path d="M2 16v-5l4-1 3-4h7l4 5 2 1v4h-2M8 16h8M9 6v5h11"/><circle cx="6" cy="16" r="2"/><circle cx="18" cy="16" r="2"/>',
+    unknown:
+      '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5m0 3v.1"/>',
+    temperature:
+      '<path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0ZM12 8v9"/><circle cx="12" cy="18" r="1"/>',
+    outside:
+      '<path d="M5 14V6a2 2 0 0 1 4 0v8a4 4 0 1 1-4 0ZM7 9v8M17 3v2m0 10v2m-7-7h2m10 0h-2m-7-5 1 1m6 6 1 1m-8 0 1-1m6-6 1-1"/><circle cx="17" cy="10" r="3"/>',
+    cabin:
+      '<path d="m3 11 3-6h12l3 6v9H3v-9ZM6 5v6h12V5M3 15h18M6 20v2m12-2v2M6 15v2m12-2v2"/>',
+    fan: '<circle cx="12" cy="12" r="2"/><path d="M11 10C6 7 9 1 13 4c2 2 1 4-1 6Zm3 1c3-5 9-2 6 2-2 2-4 1-6-1Zm-1 3c5 3 2 9-2 6-2-2-1-4 1-6Zm-3-1c-3 5-9 2-6-2 2-2 4-1 6 1Z"/>',
+    snowflake:
+      '<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 5l3 3 3-3M9 19l3-3 3 3M4.5 10.5l4-1-1-4M19.5 13.5l-4 1 1 4M4.5 13.5l4 1-1 4M19.5 10.5l-4-1 1-4"/>',
+    power: '<path d="M12 2v10M7 5a8 8 0 1 0 10 0"/>',
+    auto: '<path d="M4 9a8 8 0 0 1 15-2l1-3m0 3h-4M20 15a8 8 0 0 1-15 2l-1 3m0-3h4"/><text x="12" y="14" text-anchor="middle" font-size="5.5" font-family="system-ui,sans-serif" fill="currentColor" stroke="none">AUTO</text>',
+    recirculation:
+      '<path d="M3 17v-5l3-2 2-4h8l4 5 1 1v5H3Z"/><path d="M8 13a4 3 0 0 1 8 0m0 0-2-2m2 2 2-2M16 14a4 3 0 0 1-8 0"/>',
+    frontDefrost:
+      '<path d="M3 8q9-7 18 0l-2 11H5L3 8ZM7 16c-2-2 2-3 0-6m-2 2 2-2 2 2M12 16c-2-2 2-3 0-6m-2 2 2-2 2 2M17 16c-2-2 2-3 0-6m-2 2 2-2 2 2"/>',
+    rearDefrost:
+      '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 16c-2-2 2-3 0-7m-2 2 2-2 2 2M12 16c-2-2 2-3 0-7m-2 2 2-2 2 2M17 16c-2-2 2-3 0-7m-2 2 2-2 2 2"/>',
+    door: '<path d="M5 20V9l5-5h9v16H5ZM8 10l3-4h6v4H8Zm6 4h3"/>',
+    doorOpen: '<path d="M5 20V9l5-5h9v16M5 20l9 2V10L5 9m5 6h2M11 6h6v4"/>',
+  });
+  paths.climate = paths.fan;
+  paths.steering =
+    '<circle cx="12" cy="15" r="7"/><circle cx="12" cy="15" r="1.5"/><path d="m6 12 4.5 2M18 12l-4.5 2M12 17v5M7 6c-2-2 2-2 0-4m5 4c-2-2 2-2 0-4m5 4c-2-2 2-2 0-4"/>';
+  const name = paths[key]
+    ? key
+    : key.startsWith("cabin_")
+      ? "climate"
+      : key === "doors_lock"
+        ? "lock"
+        : key === "doors_unlock"
+          ? "unlock"
+          : key === "trunk_activate"
+            ? "boot"
+            : key === "steering_wheel_heat"
+              ? "steering"
+              : "seat";
+  return `<svg class="action-icon" data-symbol="${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
 };
 class OceanControlCentre extends HTMLElement {
   constructor() {
@@ -697,39 +728,43 @@ class OceanControlCentre extends HTMLElement {
       "</small><small>Latest record</small></div></div>"
     );
   }
+  visualReadout(key, label, icon, css = "") {
+    const id = this.state(key)?.entity_id,
+      value = this.value(key),
+      shown = value === "—" ? "Unknown" : value;
+    const tone = ["Open", "Unlocked"].includes(value)
+      ? "is-alert"
+      : ["Closed", "Locked"].includes(value)
+        ? "is-secure"
+        : ["On", "High", "Medium", "Low"].includes(value)
+          ? "is-active"
+          : "";
+    const tag = id ? "button" : "div";
+    return `<${tag} class="visual-readout ${tone} ${css}" ${id ? `data-detail="${esc(id)}"` : 'role="group"'} aria-label="${esc(label + ": " + shown)}">${controlIcon(icon)}<span class="readout-copy"><span>${esc(label)}</span><strong>${esc(shown)}</strong></span></${tag}>`;
+  }
   climate() {
-    const seat = (key, label, driver = false) => {
-      const value = this.value(key);
-      return (
-        '<div class="seat ' +
-        (["High", "Medium", "Low", "On"].includes(value) ? "heated" : "") +
-        '" data-seat="' +
-        key +
-        '"><span class="seat-icon" aria-hidden="true">♨</span><strong>' +
-        esc(label) +
-        "</strong><span>" +
-        esc(value) +
-        "</span>" +
-        (driver
-          ? "<small>◉ Steering · " +
-            esc(this.value("STEERING_WHEEL_HEAT")) +
-            "</small>"
-          : "") +
-        "</div>"
-      );
+    const seat = (key, label, setpoint) => {
+      const value = this.value(key),
+        level = { Off: 0, Low: 1, Medium: 2, High: 3 }[value];
+      return `<div class="seat ${level > 0 ? "heated" : ""}" data-seat="${key}">${this.visualReadout(key, label, "seat", "seat-readout")}<span class="heat-bars" role="img" aria-label="${esc(label + " heating: " + (value === "—" ? "Unknown" : value))}">${[1, 2, 3].map((i) => `<i class="${level >= i ? "lit" : ""}"></i>`).join("")}</span>${setpoint ? this.visualReadout(setpoint, label + " setpoint", "temperature", "zone-setpoint") : ""}</div>`;
     };
-    const driver = seat("SEAT_HEAT_DRIVER", "Driver", true),
-      passenger = seat("SEAT_HEAT_PASSENGER", "Passenger");
-    return (
-      '<div class="cabin" aria-label="' +
-      (this.cfg.steering === "lhd" ? "Left" : "Right") +
-      '-hand drive cabin"><div class="cabin-front">' +
-      (this.cfg.steering === "lhd" ? driver + passenger : passenger + driver) +
-      '</div><div class="cabin-rear">' +
-      seat("SEAT_HEAT_REAR_LEFT", "Rear left") +
-      seat("SEAT_HEAT_REAR_RIGHT", "Rear right") +
-      "</div></div>"
-    );
+    const driver = seat("SEAT_HEAT_DRIVER", "Driver", "DRIVER_TEMP"),
+      passenger = seat("SEAT_HEAT_PASSENGER", "Passenger", "PASS_TEMP");
+    return `<div class="climate-visual"><div class="climate-temperatures">${this.visualReadout("CABIN_TEMP", "Cabin temperature", "cabin")}${this.visualReadout("OUTDOOR_TEMP", "Outside temperature", "outside")}</div><div class="cabin" aria-label="${this.cfg.steering === "lhd" ? "Left" : "Right"}-hand drive cabin"><div class="windscreen-readout">${this.visualReadout("FRONT_DEFROST", "Front defrost", "frontDefrost")}</div><div class="steering-position ${this.cfg.steering}">${this.visualReadout("STEERING_WHEEL_HEAT", "Steering heat", "steering")}</div><div class="cabin-front">${this.cfg.steering === "lhd" ? driver + passenger : passenger + driver}</div><div class="cabin-airflow">${this.visualReadout("FAN_SPEED", "Fan speed", "fan")}${this.visualReadout("RECIRCULATION", "Recirculation", "recirculation")}</div><div class="cabin-rear">${seat("SEAT_HEAT_REAR_LEFT", "Rear left")}${seat("SEAT_HEAT_REAR_RIGHT", "Rear right")}</div><div class="rear-window-readout">${this.visualReadout("REAR_DEFROST", "Rear defrost", "rearDefrost")}</div></div><div class="climate-systems">${this.visualReadout("CLIMATE_ON", "Climate", "power")}${this.visualReadout("AC_STATE", "A/C", "snowflake")}${this.visualReadout("AC_AUTO", "Automatic", "auto")}</div><p class="visual-caption">${esc(this.value("CLIMATE_STATE"))} · Seat bars show Low / Medium / High</p>${!missing(this.state("AMBIENT_TEMP")) ? this.visualReadout("AMBIENT_TEMP", "Ambient", "temperature") : ""}</div>`;
+  }
+  security() {
+    const door = (key, label) =>
+      this.visualReadout(
+        key,
+        label,
+        flagValue(this.state(key)) === null
+          ? "unknown"
+          : flagValue(this.state(key)) === 1
+            ? "doorOpen"
+            : "door",
+        "door-readout",
+      );
+    return `<div class="security-visual"><div class="security-lock">${this.visualReadout("LOCK_STATUS", "Vehicle locks", flagValue(this.state("LOCK_STATUS")) === null ? "unknown" : flagValue(this.state("LOCK_STATUS")) === 1 ? "unlock" : "lock")}</div><div class="security-diagram"><div class="door-side">${door("DOOR_FL_OPEN", "Front left")}${door("DOOR_RL_OPEN", "Rear left")}</div><div class="security-car">${this.car()}</div><div class="door-side">${door("DOOR_FR_OPEN", "Front right")}${door("DOOR_RR_OPEN", "Rear right")}</div></div><div class="security-boot">${this.visualReadout("TRUNK_OPEN", "Boot", flagValue(this.state("TRUNK_OPEN")) === null ? "unknown" : flagValue(this.state("TRUNK_OPEN")) === 1 ? "boot" : "bootClosed")}</div><p class="visual-caption">Grey indicates unknown status.</p></div>`;
   }
   location() {
     if (this.cfg.demo)
@@ -1017,12 +1052,10 @@ class OceanControlCentre extends HTMLElement {
             title +
             '</h3><span class="section-dot" aria-hidden="true"></span></div>' +
             (title === "Climate"
-              ? this.climate() +
-                '<p class="controls-note">Seat bars show reported Low, Medium or High. Front seat heating can currently be set to Medium or Off.</p>'
-              : "") +
-            '<div class="metrics">' +
-            fields(items) +
-            "</div>" +
+              ? this.climate()
+              : title === "Security"
+                ? this.security()
+                : '<div class="metrics">' + fields(items) + "</div>") +
             (title === "Energy" && this.cfg.show_history
               ? '<div class="history"><div class="section-heading"><h4>Recorded energy</h4><label class="history-period">Period <select id="history-hours">' +
                 [6, 24, 168]

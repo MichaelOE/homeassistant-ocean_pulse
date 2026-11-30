@@ -58,6 +58,16 @@ try {
     );
     assert.equal(await card.locator(".chart svg").count(), 4);
     assert.equal(await card.locator(".demo-map").count(), 1);
+    assert.equal(
+      await card.locator(".climate .metrics, .security .metrics").count(),
+      0,
+      "Visual panels do not repeat a sensor list",
+    );
+    assert.equal(await card.locator(".security .visual-readout").count(), 6);
+    assert.equal(
+      await card.locator(".climate .visual-readout .action-icon").count(),
+      16,
+    );
     const sizes = await card.locator(".quick-action").evaluateAll((buttons) =>
       buttons.map((b) => ({
         w: b.getBoundingClientRect().width,
@@ -152,14 +162,12 @@ try {
         "Ordinary wheel scrolls the page without zoom",
       );
       await card.locator("canvas").scrollIntoViewIfNeeded();
-      await card
-        .locator("canvas")
-        .dispatchEvent("wheel", {
-          deltaY: -60,
-          ctrlKey: true,
-          bubbles: true,
-          cancelable: true,
-        });
+      await card.locator("canvas").dispatchEvent("wheel", {
+        deltaY: -60,
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
       await page.waitForFunction((distance) => {
         const t = document.querySelector("#card").twin;
         return t.camera.position.distanceTo(t.controls.target) < distance - 0.1;
