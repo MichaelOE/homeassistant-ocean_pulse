@@ -1,0 +1,62 @@
+"""Accepted commands start faster polling; failed submissions never do."""
+import importlib.util
+from pathlib import Path
+import sys
+import types
+import unittest
+from unittest.mock import AsyncMock, Mock
+
+ROOT=Path(__file__).parents[1]
+PACKAGE='command_entities_test'
+class Base:
+    def __init__(self, coordinator, *args):
+        self.coordinator=coordinator
+        self.hass=object()
+    def async_write_ha_state(self): pass
+class Entity: pass
+class AuthenticationError(Exception): pass
+class HomeAssistantError(Exception): pass
+package=types.ModuleType(PACKAGE)
+package.__path__=[str(ROOT/'custom_components/ocean_pulse')]
+for key in ('OceanPulseBaseEntity','OceanPulseButtonEntityDescription','OceanPulseSwitchEntityDescription','OceanPulseCoordinator'):
+    setattr(package,key,Base)
+sys.modules[PACKAGE]=package
+sys.modules[PACKAGE+'.api']=types.SimpleNamespace(AuthenticationError=AuthenticationError,OceanPulseAPI=object)
+sys.modules[PACKAGE+'.entities_button']=types.SimpleNamespace(BUTTON_ENTITIES=[])
+sys.modules[PACKAGE+'.entities_switch']=types.SimpleNamespace(SWITCHES=[])
+for name in ('homeassistant','homeassistant.components','homeassistant.components.button','homeassistant.components.switch','homeassistant.config_entries','homeassistant.core','homeassistant.exceptions','homeassistant.helpers','homeassistant.helpers.entity_platform'):
+    sys.modules.setdefault(name,types.ModuleType(name))
+sys.modules['homeassistant.components.button'].ButtonEntity=Entity
+sys.modules['homeassistant.components.switch'].SwitchEntity=Entity
+sys.modules['homeassistant.config_entries'].ConfigEntry=object
+sys.modules['homeassistant.core'].HomeAssistant=object
+sys.modules['homeassistant.core'].callback=lambda fn:fn
+sys.modules['homeassistant.exceptions'].HomeAssistantError=HomeAssistantError
+sys.modules['homeassistant.helpers.entity_platform'].AddEntitiesCallback=object
+
+def load(name):
+    spec=importlib.util.spec_from_file_location(PACKAGE+'.'+name,ROOT/'custom_components/ocean_pulse'/f'{name}.py')
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
+button=load('button');switch=load('switch')
+
+class CommandEntityTests(unittest.IsolatedAsyncioTestCase):
+    def coordinator(self):
+        events=[]
+        async def send(*args): events.append('submitted')
+        async def refresh(): events.append('refresh')
+        coordinator=types.SimpleNamespace(vin='synthetic',alias='synthetic',api=types.SimpleNamespace(send_command=AsyncMock(side_effect=send)),async_begin_command_polling=Mock(side_effect=lambda:events.append('burst')),async_request_refresh=AsyncMock(side_effect=refresh))
+        return coordinator,events
+    async def test_buttons_start_window_before_immediate_refresh(self):
+        c,events=self.coordinator();e=button.OceanPulseButton(c,types.SimpleNamespace(key='doors_lock',name='Lock',command='lock',command_data={}))
+        await e.async_press();self.assertEqual(events,['submitted','burst','refresh'])
+    async def test_switches_start_window_before_immediate_refresh(self):
+        c,events=self.coordinator();e=switch.OceanPulseSwitch(c,types.SimpleNamespace(key='steering_wheel_heat',name='Wheel',command='heat'))
+        await e.async_turn_on();self.assertEqual(events,['submitted','burst','refresh'])
+    async def test_failed_commands_do_not_start_window_or_refresh(self):
+        for cls in (button.OceanPulseButton,switch.OceanPulseSwitch):
+            c,_=self.coordinator();c.api.send_command=AsyncMock(side_effect=RuntimeError('synthetic failure'))
+            e=cls(c,types.SimpleNamespace(key='test',name='test',command='test',command_data={}))
+            with self.assertRaises(HomeAssistantError):
+                if cls is button.OceanPulseButton:await e.async_press()
+                else:await e.async_turn_on()
+            c.async_begin_command_polling.assert_not_called();c.async_request_refresh.assert_not_awaited()

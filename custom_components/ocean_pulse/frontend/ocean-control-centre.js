@@ -184,6 +184,7 @@ const defaults = {
   card_order: defaultCardOrder,
   demo: false,
   remote_controls: true,
+  confirm_commands: true,
   enable_3d: true,
   steering: "rhd",
   colour: "#46515c",
@@ -191,6 +192,32 @@ const defaults = {
   history_hours: 24,
   show_history: true,
   show_location: true,
+};
+const confirmationSession = new Map();
+const confirmationKey = (cfg, hass) =>
+  "ocean-control-centre" +
+  ":command-confirmation:" +
+  JSON.stringify([
+    window.location?.pathname || "",
+    hass?.user?.id || "local",
+    cfg.device_id || "automatic",
+    cfg.name || "",
+  ]);
+const confirmationsEnabled = (cfg, hass) => {
+  if (cfg.confirm_commands === false) return false;
+  const key = confirmationKey(cfg, hass);
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved !== null) return saved !== "false";
+  } catch {}
+  return confirmationSession.get(key) !== false;
+};
+const rememberConfirmations = (cfg, hass, enabled) => {
+  const key = confirmationKey(cfg, hass);
+  confirmationSession.set(key, enabled);
+  try {
+    localStorage.setItem(key, String(enabled));
+  } catch {}
 };
 const binaryLabel = (key, s) =>
   !["on", "off"].includes(s)
@@ -299,6 +326,7 @@ class OceanControlCentre extends HTMLElement {
     this.generation = 0;
   }
   setConfig(c) {
+    this.cancelCommandApproval();
     this.clearLockRequest();
     this.clearBootRequest();
     this.rawConfig = c;
@@ -337,6 +365,7 @@ class OceanControlCentre extends HTMLElement {
     this.loadHistory();
   }
   disconnectedCallback() {
+    this.cancelCommandApproval();
     this.clearLockRequest();
     this.clearBootRequest();
     this.disposeTwin();
@@ -552,9 +581,9 @@ class OceanControlCentre extends HTMLElement {
       if (!this.lockPending) return;
       this.clearLockRequest();
       this.notice =
-        "No updated lock status received within 60 seconds. Check the vehicle status before retrying.";
+        "No updated lock status received within 150 seconds. Check the vehicle status before retrying.";
       this.render();
-    }, 60000);
+    }, 150000);
   }
   syncLockRequest() {
     if (!this.lockPending) return;
@@ -588,9 +617,9 @@ class OceanControlCentre extends HTMLElement {
       this.notice =
         "No updated " +
         bootName(this).toLowerCase() +
-        " status received within 60 seconds. Check the vehicle status before retrying.";
+        " status received within 150 seconds. Check the vehicle status before retrying.";
       this.render();
-    }, 60000);
+    }, 150000);
   }
   syncBootRequest() {
     if (!this.bootPending) return;
@@ -605,9 +634,66 @@ class OceanControlCentre extends HTMLElement {
     )
       this.clearBootRequest();
   }
+  cancelCommandApproval() {
+    this.approvalDialog?.finish(false);
+  }
+  async requestCommandApproval(label) {
+    if (!confirmationsEnabled(this.cfg, this._hass)) return true;
+    const dialog = document.createElement("dialog");
+    dialog.className = "ocean-command-approval";
+    dialog.setAttribute("aria-label", "Send vehicle command");
+    dialog.innerHTML = `<style>
+      .ocean-command-approval{width:min(420px,calc(100vw - 32px));box-sizing:border-box;padding:24px;border:1px solid var(--divider-color,#56636a);border-radius:16px;background:var(--card-background-color,#142027);color:var(--primary-text-color,#edf3f5);font:inherit;box-shadow:0 16px 60px #0005}
+      .ocean-command-approval::backdrop{background:#0008}.ocean-command-approval h3{font-size:20px;margin:0 0 12px}.ocean-command-approval p{font-size:14px;line-height:1.5}.ocean-command-approval label{display:flex;align-items:center;gap:10px;margin:22px 0 8px;font-size:14px}.ocean-command-approval input{width:20px;height:20px;accent-color:var(--primary-color,#16816c)}.ocean-command-approval small{display:block;color:var(--secondary-text-color,#9aaab3);line-height:1.5}.ocean-command-approval .approval-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}.ocean-command-approval button{font:inherit;padding:10px 16px;min-height:44px;border:1px solid var(--divider-color,#56636a);border-radius:10px;background:var(--secondary-background-color,#23323b);color:inherit;cursor:pointer}.ocean-command-approval .approve{background:var(--primary-color,#16816c);color:var(--text-primary-color,#fff)}.ocean-command-approval :focus-visible{outline:2px solid var(--primary-color,#16816c);outline-offset:3px}
+    </style><h3>${esc(label)}?</h3><p>This sends a command to your vehicle.</p><label><input type="checkbox" id="remember-command-approval">Don't show this again</label><small>Applies to this card in this browser. Restore confirmations in Card settings.</small><div class="approval-actions"><button type="button" class="cancel">Cancel</button><button type="button" class="approve">Send command</button></div>`;
+    const theme = getComputedStyle(this);
+    for (const name of [
+      "--card-background-color",
+      "--primary-text-color",
+      "--divider-color",
+      "--secondary-background-color",
+      "--secondary-text-color",
+      "--primary-color",
+      "--text-primary-color",
+    ]) {
+      const value = theme.getPropertyValue(name);
+      if (value) dialog.style.setProperty(name, value);
+    }
+    const focus = this.shadowRoot.activeElement;
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (approved) => {
+        if (settled) return;
+        settled = true;
+        if (approved && dialog.querySelector("input").checked)
+          rememberConfirmations(this.cfg, this._hass, false);
+        this.approvalDialog = null;
+        if (dialog.open) dialog.close();
+        dialog.remove();
+        if (focus?.isConnected) focus.focus({ preventScroll: true });
+        resolve(approved);
+      };
+      this.approvalDialog = { element: dialog, finish };
+      dialog.querySelector(".cancel").onclick = () => finish(false);
+      dialog.querySelector(".approve").onclick = () => finish(true);
+      dialog.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        finish(false);
+      });
+      dialog.addEventListener("close", () => finish(false));
+      document.body.append(dialog);
+      try {
+        dialog.showModal();
+        dialog.querySelector(".cancel").focus();
+      } catch {
+        finish(false);
+      }
+    });
+  }
   async command(domain, key, label, service) {
     if (
       this.busy ||
+      this.approvalPending ||
       (this.lockPending && key.startsWith("doors_")) ||
       (this.bootPending && key === "trunk_activate") ||
       !this.cfg.remote_controls
@@ -671,7 +757,24 @@ class OceanControlCentre extends HTMLElement {
       return;
     const generation = this.generation,
       device = this.device;
-    if (!window.confirm(label + "? This sends a command to your vehicle."))
+    this.approvalPending = true;
+    let approved;
+    try {
+      approved = await this.requestCommandApproval(label);
+    } finally {
+      this.approvalPending = false;
+    }
+    const latest = this._hass?.states[target];
+    if (
+      !approved ||
+      generation !== this.generation ||
+      device !== this.device ||
+      !this.cfg.remote_controls ||
+      this.id(domain, key) !== target ||
+      !latest ||
+      latest.state === "unavailable" ||
+      (domain === "switch" && missing(latest))
+    )
       return;
     this.beginLockRequest?.(key);
     this.beginBootRequest?.(key);
@@ -1319,7 +1422,7 @@ class OceanControlCentre extends HTMLElement {
         steering === 1 ? "off" : "on",
         "switch",
       );
-    return `<section class="quick-controls" aria-label="Vehicle controls"><div class="controls vehicle-actions">${primary}${heat}</div><small class="controls-note">Real vehicle commands require confirmation.</small></section>`;
+    return `<section class="quick-controls" aria-label="Vehicle controls"><div class="controls vehicle-actions">${primary}${heat}</div><small class="controls-note">${this.cfg.demo ? "Demo commands are simulated." : confirmationsEnabled(this.cfg, this._hass) ? "Vehicle commands require confirmation." : "Command confirmations are off. Restore in Card settings."}</small></section>`;
   }
   updateContent(html) {
     const template = document.createElement("template");
@@ -1816,6 +1919,8 @@ class OceanControlCentreEditor extends HTMLElement {
     const next = { ...this.cfg, [key]: value };
     if (key === "device_id" && !value) delete next.device_id;
     this.cfg = next;
+    if (key === "confirm_commands")
+      rememberConfirmations(next, this._hass, value);
     this.dispatchEvent(
       new CustomEvent("config-changed", {
         detail: { config: next },
@@ -1892,7 +1997,9 @@ class OceanControlCentreEditor extends HTMLElement {
       (this.cfg.demo ? "checked" : "") +
       '>Demo mode (no real commands)</label><label class="check"><input type="checkbox" data-key="remote_controls" ' +
       (this.cfg.remote_controls ? "checked" : "") +
-      ">Enable remote commands with confirmation</label><fieldset><legend>Card order</legend>" +
+      '>Enable remote commands</label><label class="check"><input type="checkbox" data-key="confirm_commands" ' +
+      (confirmationsEnabled(this.cfg, this._hass) ? "checked" : "") +
+      ">Confirm vehicle commands</label><small>Ask before sending commands. Turn this on to restore prompts after choosing “Don’t show this again” on this browser.</small><fieldset><legend>Card order</legend>" +
       cardOrder(this.cfg.card_order)
         .map(
           (key, i, all) =>

@@ -23,7 +23,7 @@ The integration polls the cloud service at regular intervals for updated values.
 Setup adds an **Ocean** dashboard to the Home Assistant sidebar with a full-width card already configured for live telemetry. It uses the integration's existing vehicle connection: no second account, pairing or polling loop is needed.
 
 - **Vehicle overview:** locally bundled interactive 3D model, battery/range, and visual lock, sleep, charging, home/away and climate indicators. Select an indicator to jump to its detailed card. Drag to rotate; pinch to zoom. Wheel scrolling moves the page.
-- **Quick controls:** climate preconditioning, lock/unlock, boot/trunk, supported front-seat heating and steering-wheel heating. Commands are enabled by default and always ask for confirmation. Lock/boot controls show pending states until fresh vehicle telemetry confirms the result or the wait times out. Hazard feedback starts immediately after confirmation.
+- **Quick controls:** climate preconditioning, lock/unlock, boot/trunk, supported front-seat heating and steering-wheel heating. Commands and confirmation prompts are enabled by default. The approval dialog offers “Don’t show this again” for this card/browser; use **Confirm vehicle commands** in card settings to suppress or restore prompts. Lock/boot controls show pending states until fresh vehicle telemetry confirms the result or the wait times out. Hazard feedback starts when the command is submitted.
 - **Energy:** Recorder graphs for charge level, charging/discharging power and battery energy. Each graph has its own panel, numbered scale, units, timestamps and latest/minimum/maximum values. Missing readings remain gaps.
 - **Security:** a static top-down vehicle image with visual door, boot and lock status. Unknown telemetry is shown as unknown.
 - **Climate:** visual cabin layout, seat heat waves, steering heat, temperatures, fan, recirculation, A/C and defrost indicators. Driver/passenger placement follows the selected driving position.
@@ -76,7 +76,7 @@ Avoid loading a second copy of the card from `/local/…` or another resource UR
 | Steering heat | Existing heating switch |
 ## Installation
 
-The dashboard exposes commands the integration actually supports. It does not invent other climate durations or seat commands. Telemetry feedback may arrive after the command has been submitted.
+The dashboard exposes commands the integration actually supports. It does not invent other climate durations or seat commands. Telemetry feedback may arrive after the command has been submitted. After a successful command, HA polls every 10 seconds for 120 seconds, then resumes the normal running/parked interval. Further commands restart that window. Lock/boot confirmation can wait up to 150 seconds; the car’s own cloud-check schedule is unchanged.
 
 ## Development and releases
 
@@ -96,7 +96,7 @@ The dashboard reads existing HA entities and calls their existing supported serv
 Setup adds an **Ocean** dashboard to the Home Assistant sidebar with a full-width card already configured for live telemetry. It uses the integration's existing vehicle connection: no second account, pairing or polling loop is needed.
 
 - **Vehicle overview:** locally bundled interactive 3D model, battery/range, and visual lock, sleep, charging, home/away and climate indicators. Select an indicator to jump to its detailed card. Drag to rotate; pinch to zoom. Wheel scrolling moves the page.
-- **Quick controls:** climate preconditioning, lock/unlock, boot/trunk, supported front-seat heating and steering-wheel heating. Commands are enabled by default and always ask for confirmation. Lock/boot controls show pending states until fresh vehicle telemetry confirms the result or the wait times out. Hazard feedback starts immediately after confirmation.
+- **Quick controls:** climate preconditioning, lock/unlock, boot/trunk, supported front-seat heating and steering-wheel heating. Commands and confirmation prompts are enabled by default. The approval dialog offers “Don’t show this again” for this card/browser; use **Confirm vehicle commands** in card settings to suppress or restore prompts. Lock/boot controls show pending states until fresh vehicle telemetry confirms the result or the wait times out. Hazard feedback starts when the command is submitted.
 - **Energy:** Recorder graphs for charge level, charging/discharging power and battery energy. Each graph has its own panel, numbered scale, units, timestamps and latest/minimum/maximum values. Missing readings remain gaps.
 - **Security:** a static top-down vehicle image with visual door, boot and lock status. Unknown telemetry is shown as unknown.
 - **Climate:** visual cabin layout, seat heat waves, steering heat, temperatures, fan, recirculation, A/C and defrost indicators. Driver/passenger placement follows the selected driving position.
@@ -137,7 +137,7 @@ Avoid loading a second copy of the card from `/local/…` or another resource UR
 | Front seats | Existing Medium/off commands; all reported Low/Medium/High levels are displayed |
 | Steering heat | Existing heating switch |
 
-The dashboard exposes commands the integration actually supports. It does not invent other climate durations or seat commands. Telemetry feedback may arrive after the command has been submitted.
+The dashboard exposes commands the integration actually supports. It does not invent other climate durations or seat commands. Telemetry feedback may arrive after the command has been submitted. After a successful command, HA polls every 10 seconds for 120 seconds, then resumes the normal running/parked interval. Further commands restart that window. Lock/boot confirmation can wait up to 150 seconds; the car’s own cloud-check schedule is unchanged.
 
 ## Development and releases
 

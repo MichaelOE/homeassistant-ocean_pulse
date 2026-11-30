@@ -35,6 +35,7 @@ from .const import (
     SCAN_INTERVAL_RUNNING,
 )
 from .stats import TripStats
+from .command_polling import CommandPolling
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -151,6 +152,13 @@ class OceanPulseCoordinator(DataUpdateCoordinator):
         self.chargestats: TripStats = TripStats()
         self._last_trip: dict[str, Any] | None = None
         self._previous_trip: dict[str, Any] | None = None
+        self._command_polling = CommandPolling(self)
+        entry.async_on_unload(self._command_polling.cancel)
+
+    @callback
+    def async_begin_command_polling(self) -> None:
+        """Poll every 10 seconds for 120 seconds after an accepted command."""
+        self._command_polling.start()
 
     async def _async_update_data(self):
         """Fetch data from API."""
@@ -183,10 +191,7 @@ class OceanPulseCoordinator(DataUpdateCoordinator):
 
                 self._previous_update_interval = self.update_interval
 
-                if data.get("POWER_MODE") != "off" or data.get("CHARGING") in (1, 2):
-                    self.update_interval = timedelta(seconds=SCAN_INTERVAL_RUNNING)
-                else:
-                    self.update_interval = timedelta(seconds=SCAN_INTERVAL_DEFAULT)
+                self.update_interval = self._command_polling.interval(data)
 
                 if self.update_interval != self._previous_update_interval:
                     _LOGGER.info(

@@ -92,6 +92,7 @@ class OceanPulseSwitch(OceanPulseBaseEntity, SwitchEntity):
         # The car can take a few polls to report the new state, so stop the toggle snapping back
         self._optimistic_state = desired
         self.async_write_ha_state()
+        self.coordinator.async_begin_command_polling()
         await self.coordinator.async_request_refresh()
 
 
