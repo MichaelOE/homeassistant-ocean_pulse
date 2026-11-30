@@ -2,6 +2,22 @@
 
 Home Assistant integration for Fisker Ocean vehicles using the Ocean Pulse aftermarket device (formerly My Fisker). It provides vehicle sensors, location and supported remote commands, plus the **Ocean Control Centre** dashboard.
 
+## Target
+
+The project provides sensor data and controls for **Fisker Ocean** vehicles through the **Ocean Pulse** device for use in Home Assistant.
+
+## Method
+The integration polls the cloud service at regular intervals for updated values.
+
+## Features
+- **Sensors** – all values exposed by the cloud API are available as sensors in Home Assistant
+- **Device tracker** – the vehicle location is exposed as a `device_tracker`
+- **Controls** – buttons for sending commands to the vehicle (see below)
+
+### Sensors
+
+<img width="407" height="2005" alt="billede" src="https://github.com/user-attachments/assets/8f5a139c-fca7-48b6-aed6-e25a328edf83" />
+
 ## Ocean Control Centre
 
 Setup adds an **Ocean** dashboard to the Home Assistant sidebar with a full-width card already configured for live telemetry. It uses the integration's existing vehicle connection: no second account, pairing or polling loop is needed.
