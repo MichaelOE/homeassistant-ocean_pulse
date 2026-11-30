@@ -1,11 +1,11 @@
-# Ocean Control Centre — v1.2.6b2
+# Ocean Control Centre — v1.2.6b3
 
-Second full-package test prerelease on the jdebardi fork. Includes the locally bundled 3D dashboard, vehicle controls, visual climate/security panels, energy history, native HA map support and automatic dashboard resource registration.
+Third full-package test prerelease on the jdebardi fork. Includes the locally bundled 3D dashboard, vehicle controls, visual climate/security panels, energy history, native HA map support and automatic dashboard resource registration.
 
 ## Changes in this prerelease
 
 - Compact battery summary with visual lock, sleep and charging indicators. All three indicators jump to their relevant cards; charging opens Energy.
-- Configurable card order in the graphical editor; Location appears before Journeys by default.
+- Live up/down arrows in the bottom-right corner of each card save ordering in the current browser. The graphical editor still sets shared dashboard order; Location appears before Journeys by default.
 - Energy graphs appear before the text measurements.
 - Security uses a static top-down shot of the actual 3D model. Paint/wheels match the selected appearance when the renderer is available; a bundled still is used otherwise. Surrounding status indicators carry the live door/boot/lock state.
 
@@ -13,7 +13,7 @@ Second full-package test prerelease on the jdebardi fork. Includes the locally b
 
 1. Back up Home Assistant. If switching from the upstream repository, use this fork as the replacement source for the existing OceanPulse integration; do not attempt to run both copies. Keep the existing HA integration/device configuration.
 2. Add https://github.com/jdebardi/homeassistant-ocean_pulse as an Integration custom repository in HACS.
-3. Enable beta/prerelease versions in HACS and download v1.2.6b2. Restart Home Assistant.
+3. Enable beta/prerelease versions in HACS and download v1.2.6b3. Restart Home Assistant.
 4. Remove any previous standalone /local/ocean-control-centre/ocean-control-centre.js resource before loading the packaged card.
 5. In storage-managed dashboards, check Resources for /ocean_pulse_frontend/ocean-control-centre.js (JavaScript module), which should be registered automatically. Refresh the browser and add the Ocean Control Centre card. Select your existing vehicle, disable demo mode and initially leave remote controls disabled.
 
@@ -26,3 +26,5 @@ This is a prerelease for real HA acceptance. Automated tests cover synthetic HA 
 To roll back, restore the backup or reinstall the previous integration version from its original source and restart HA. Remove the packaged dashboard resource if leaving this test version.
 
 The integration ZIP is a complete manual-install alternative. The standalone ZIP is for frontend-only testing; HACS installs the integration directly from this release tag, including all bundled assets.
+
+The standalone demo has an HA layout preview at `demo.html?ha=1`, which replaces demo settings with Edit card to demonstrate the same custom editor used in HA, while clearly marking synthetic data. The HA installation has no Demo settings button.

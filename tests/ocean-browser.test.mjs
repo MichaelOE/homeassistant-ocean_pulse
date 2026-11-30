@@ -414,6 +414,40 @@ try {
       .getByRole("button", { name: "Move location down", exact: true })
       .click();
     await page.evaluate(() => document.querySelector("#order-editor").remove());
+    assert.equal(await card.locator(".card-order-controls").count(), 6);
+    assert.equal(
+      await card
+        .locator(".card-order-controls button")
+        .first()
+        .evaluate(
+          (el) =>
+            el.getBoundingClientRect().height <= 24 &&
+            getComputedStyle(el.parentElement).position === "absolute",
+        ),
+      true,
+    );
+    await card
+      .getByRole("button", { name: "Move Location card up", exact: true })
+      .click();
+    assert.deepEqual(
+      await card
+        .locator(".grid > .section")
+        .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))),
+      ["Energy", "Security", "Location", "Climate", "Journeys", "Diagnostics"],
+    );
+    await page.evaluate(() => {
+      const c = document.querySelector("#card");
+      c.setConfig(c.cfg);
+    });
+    assert.deepEqual(
+      await card
+        .locator(".grid > .section")
+        .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))),
+      ["Energy", "Security", "Location", "Climate", "Journeys", "Diagnostics"],
+    );
+    await card
+      .getByRole("button", { name: "Move Location card down", exact: true })
+      .click();
     // Layout follows driving position.
     for (const steering of ["lhd", "rhd"]) {
       await page.evaluate((steering) => {
@@ -451,6 +485,27 @@ try {
     );
     await page.close();
   }
+  const haPreview = await browser.newPage({
+    viewport: { width: 1280, height: 900 },
+  });
+  await haPreview.goto("http://127.0.0.1:8765/demo.html?ha=1");
+  await haPreview
+    .getByRole("button", { name: "Edit card", exact: true })
+    .click();
+  await haPreview
+    .locator("ocean-control-centre-editor")
+    .getByRole("button", { name: "Move location up", exact: true })
+    .waitFor();
+  assert.equal(
+    await haPreview
+      .getByRole("button", { name: "Demo settings", exact: true })
+      .count(),
+    0,
+  );
+  await haPreview
+    .getByRole("button", { name: "Close card settings", exact: true })
+    .click();
+  await haPreview.close();
   // Exercise the HA-facing path with synthetic registries, state history and a
   // native-map stand-in. No real HA instance, identifiers or services are used.
   const live = await browser.newPage({

@@ -288,6 +288,11 @@ class OceanControlCentre extends HTMLElement {
   }
   setConfig(c) {
     this.cfg = { ...defaults, ...c };
+    this.localCardOrder = null;
+    try {
+      const stored = JSON.parse(localStorage.getItem(this.orderStorageKey()));
+      if (Array.isArray(stored)) this.localCardOrder = cardOrder(stored);
+    } catch {} // Layout still works when browser storage is unavailable.
     this.history = {};
     this.historyToken = (this.historyToken || 0) + 1;
     this.historyStamp = 0;
@@ -778,6 +783,52 @@ class OceanControlCentre extends HTMLElement {
       passenger = seat("SEAT_HEAT_PASSENGER", "Passenger", "PASS_TEMP");
     return `<div class="climate-visual"><div class="climate-temperatures">${this.visualReadout("OUTDOOR_TEMP", "Outside temperature", "outside")}${this.visualReadout("CLIMATE_ON", "Climate", "power")}</div><div class="cabin" aria-label="${this.cfg.steering === "lhd" ? "Left" : "Right"}-hand drive cabin"><div class="windscreen-readout">${this.visualReadout("FRONT_DEFROST", "Front defrost", "frontDefrost")}</div><div class="steering-position ${this.cfg.steering}">${this.visualReadout("STEERING_WHEEL_HEAT", "Steering heat", "steering")}</div><div class="cabin-front">${this.cfg.steering === "lhd" ? driver + passenger : passenger + driver}</div><div class="cabin-airflow">${this.visualReadout("FAN_SPEED", "Fan speed", "fan")}<div class="cabin-temperature">${this.visualReadout("CABIN_TEMP", "Cabin temperature", "temperature")}</div>${this.visualReadout("RECIRCULATION", "Recirculation", "recirculation")}<div class="climate-systems">${this.visualReadout("AC_STATE", "A/C", "snowflake")}${this.visualReadout("AC_AUTO", "Automatic", "auto")}</div></div><div class="cabin-rear">${seat("SEAT_HEAT_REAR_LEFT", "Rear left")}${seat("SEAT_HEAT_REAR_RIGHT", "Rear right")}</div><div class="rear-window-readout">${this.visualReadout("REAR_DEFROST", "Rear defrost", "rearDefrost")}</div></div><p class="visual-caption">${esc(this.value("CLIMATE_STATE"))} · Heat waves show Low / Medium / High</p>${!missing(this.state("AMBIENT_TEMP")) ? this.visualReadout("AMBIENT_TEMP", "Ambient", "temperature") : ""}</div>`;
   }
+  orderStorageKey() {
+    return (
+      "ocean-control-centre:card-order:" +
+      JSON.stringify([
+        window.location?.pathname || "",
+        this.cfg.device_id || "automatic",
+        this.cfg.name || "",
+        this.cfg.card_order,
+      ])
+    );
+  }
+  visibleCardOrder() {
+    return cardOrder(this.localCardOrder || this.cfg.card_order).filter(
+      (key) => key !== "location" || this.cfg.show_location,
+    );
+  }
+  cardOrderControls(key) {
+    const order = this.visibleCardOrder(),
+      index = order.indexOf(key);
+    const title = key[0].toUpperCase() + key.slice(1);
+    return `<div class="card-order-controls" role="group" aria-label="Reorder ${title}"><button type="button" data-move-card="${key}" data-direction="-1" aria-label="Move ${title} card up" title="Move card up" ${index === 0 ? "disabled" : ""}>↑</button><button type="button" data-move-card="${key}" data-direction="1" aria-label="Move ${title} card down" title="Move card down" ${index === order.length - 1 ? "disabled" : ""}>↓</button></div>`;
+  }
+  moveCard(key, direction) {
+    const order = this.visibleCardOrder(),
+      from = order.indexOf(key),
+      to = from + direction;
+    if (
+      from < 0 ||
+      ![-1, 1].includes(direction) ||
+      to < 0 ||
+      to >= order.length
+    )
+      return;
+    [order[from], order[to]] = [order[to], order[from]];
+    this.localCardOrder = cardOrder(order);
+    try {
+      localStorage.setItem(
+        this.orderStorageKey(),
+        JSON.stringify(this.localCardOrder),
+      );
+    } catch {}
+    this.render();
+    const moved = this.shadowRoot.getElementById("ocean-section-" + key);
+    moved?.focus({ preventScroll: true });
+    moved?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }
   summaryStatuses() {
     const lock = flagValue(this.state("LOCK_STATUS"));
     const sleep = String(this.value("CAR_ASLEEP")).toLowerCase();
@@ -1065,6 +1116,7 @@ class OceanControlCentre extends HTMLElement {
               : "Position capture time unavailable") +
           "</p>"
         : '<p class="muted">No available GPS position. An unavailable tracker is never shown as a current location.</p>') +
+      this.cardOrderControls("location") +
       "</section>";
     const last = this.value("last_update");
     const captured = Date.parse(this.state("last_update")?.state);
@@ -1121,7 +1173,7 @@ class OceanControlCentre extends HTMLElement {
       esc(freshness) +
       '</p></div></div><p class="legend">Openings are illustrative. Green closed · coral open · grey unknown. Unknown telemetry does not confirm vehicle security. 3D retains the last known opening pose.</p>' +
       '<div class="grid">' +
-      cardOrder(this.cfg.card_order)
+      this.visibleCardOrder()
         .map((key) => {
           if (key === "location")
             return this.cfg.show_location ? locationMarkup : "";
@@ -1181,6 +1233,7 @@ class OceanControlCentre extends HTMLElement {
                 fields(items) +
                 "</div>"
               : "") +
+            this.cardOrderControls(key) +
             "</section>"
           );
         })
@@ -1258,6 +1311,16 @@ class OceanControlCentre extends HTMLElement {
         else window.scrollTo({ top: window.scrollY + top - 18, behavior });
       }),
     );
+    this.shadowRoot
+      .querySelectorAll("[data-move-card]")
+      .forEach((button) =>
+        button.addEventListener("click", () =>
+          this.moveCard(
+            button.dataset.moveCard,
+            Number(button.dataset.direction),
+          ),
+        ),
+      );
     this.shadowRoot.querySelectorAll("[data-detail]").forEach((b) =>
       b.addEventListener("click", () =>
         this.dispatchEvent(

@@ -159,6 +159,25 @@
     </main>
     <script type="module">
       import "./ocean-control-centre.js";
+      if (new URLSearchParams(location.search).has("ha")) {
+        document.title = "Ocean Control Centre — HA layout preview";
+        const edit = document.querySelector("#demo-tools");
+        edit.setAttribute("aria-label", "Edit card");
+        edit.textContent = "✎ Edit card";
+        document
+          .querySelector("#preview-tools")
+          .setAttribute("aria-label", "Card settings");
+        document.querySelector(".tools-heading h2").textContent =
+          "Card settings";
+        document
+          .querySelector(".tools-heading button")
+          .setAttribute("aria-label", "Close card settings");
+        document.querySelector("#theme-setting").hidden = true;
+        document.querySelector("#simulation").closest("details").hidden = true;
+        document.querySelector("#preview-tools details").open = true;
+        document.querySelector(".preview-toolbar > span").textContent =
+          "HA CARD LAYOUT · SYNTHETIC DATA · NO VEHICLE CONNECTION";
+      }
       const config = {
         type: "custom:ocean-control-centre",
         demo: true,

@@ -462,3 +462,29 @@ test("summary icons preserve unknown state and charging navigates to energy", ()
   assert.doesNotMatch(html, /is-secure|is-active|is-alert/);
   assert.match(html, /data-nav="energy" data-control="nav-charging"/);
 });
+test("live ordering skips hidden Location and rejects boundary moves", () => {
+  const c = {
+    cfg: { show_location: false },
+    render() {
+      this.rendered = true;
+    },
+    shadowRoot: {
+      getElementById() {
+        return null;
+      },
+    },
+  };
+  c.visibleCardOrder = () =>
+    OceanControlCentre.prototype.visibleCardOrder.call(c);
+  OceanControlCentre.prototype.moveCard.call(c, "energy", -1);
+  assert.equal(c.localCardOrder, undefined);
+  OceanControlCentre.prototype.moveCard.call(c, "security", -1);
+  assert.deepEqual(Array.from(c.visibleCardOrder()), [
+    "security",
+    "energy",
+    "climate",
+    "journeys",
+    "diagnostics",
+  ]);
+  assert.equal(c.rendered, true);
+});
