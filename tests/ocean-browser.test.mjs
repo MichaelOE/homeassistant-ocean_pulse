@@ -490,7 +490,7 @@ try {
   });
   await haPreview.goto("http://127.0.0.1:8765/demo.html?ha=1");
   await haPreview
-    .getByRole("button", { name: "Edit card", exact: true })
+    .getByRole("button", { name: "Card settings", exact: true })
     .click();
   await haPreview
     .locator("ocean-control-centre-editor")

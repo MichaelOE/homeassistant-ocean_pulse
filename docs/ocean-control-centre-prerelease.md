@@ -27,4 +27,4 @@ To roll back, restore the backup or reinstall the previous integration version f
 
 The integration ZIP is a complete manual-install alternative. The standalone ZIP is for frontend-only testing; HACS installs the integration directly from this release tag, including all bundled assets.
 
-The standalone demo has an HA layout preview at `demo.html?ha=1`, which replaces demo settings with Edit card to demonstrate the same custom editor used in HA, while clearly marking synthetic data. The HA installation has no Demo settings button.
+The standalone demo has an HA layout preview at `demo.html?ha=1`, which replaces demo settings with a settings cog to demonstrate the same custom editor used in HA, while clearly marking synthetic data. The HA installation has no Demo settings button.
