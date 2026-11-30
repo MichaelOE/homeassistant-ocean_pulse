@@ -1,28 +1,104 @@
-name: Validate
-
+name: Validate and release Ocean Pulse
 on:
   push:
   pull_request:
   schedule:
     - cron: "0 0 * * *"
   workflow_dispatch:
-
-permissions: {}
-
+    inputs:
+      publish:
+        description: Publish the manifest version after all checks (main only)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ocean-pulse-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   validate-hacs:
-    runs-on: "ubuntu-latest"
+    runs-on: ubuntu-24.04
     steps:
-      - name: HACS validation
-        uses: "hacs/action@main"
+      - uses: hacs/action@main
         with:
-          category: "integration"
-
+          category: integration
   validate-hassfest:
-    runs-on: "ubuntu-latest"
-    permissions:
-      contents: read
+    runs-on: ubuntu-24.04
     steps:
-      - uses: "actions/checkout@v4"
-      - name: Hassfest validation
-        uses: "home-assistant/actions/hassfest@master"
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+  test-and-package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build pinned local model and renderer
+        run: bash scripts/build-ocean-frontend.sh
+      - name: Check committed runtime matches the reproducible build
+        run: git diff --exit-code -- custom_components/ocean_pulse/frontend/ocean-renderer.js custom_components/ocean_pulse/frontend/ocean-lite.glb custom_components/ocean_pulse/frontend/THREE-LICENSE.txt
+      - name: Check frontend and integration
+        run: |
+          node --check custom_components/ocean_pulse/frontend/ocean-control-centre.js
+          npm test
+          python3 -m unittest discover -s tests -p 'test_*.py'
+          python3 -m compileall -q custom_components/ocean_pulse
+      - name: Browser regression checks
+        run: |
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory custom_components/ocean_pulse/frontend > /tmp/ocean-http.log 2>&1 &
+          npm run test:browser
+      - name: Package integration and standalone preview
+        run: python3 scripts/package-ocean-frontend.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ocean-pulse-distributions
+          path: dist/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ocean-browser-screenshots
+          path: test-results/
+          if-no-files-found: ignore
+  release:
+    needs: [validate-hacs, validate-hassfest, test-and-package]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ocean-pulse-distributions
+          path: dist
+      - name: Publish the tested manifest version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("custom_components/ocean_pulse/manifest.json"))["version"])')
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag already published; leaving its tag and assets unchanged."
+            exit 0
+          fi
+          if test -n "$(git ls-remote --tags origin "refs/tags/$tag")"; then
+            echo "Tag $tag already exists without a release; inspect it before publishing." >&2
+            exit 1
+          fi
+          flags=()
+          if python3 -c 'import re,sys; sys.exit(0 if re.search(r"(?:a|b|rc|dev)\d",sys.argv[1],re.I) else 1)' "$version"; then
+            flags+=(--prerelease --latest=false)
+          else
+            flags+=(--latest=true)
+          fi
+          if test -f "docs/releases/$version.md"; then
+            flags+=(--notes-file "docs/releases/$version.md")
+          else
+            flags+=(--generate-notes)
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Ocean Pulse $tag" \
+            "${flags[@]}" dist/ocean-control-centre-integration.zip \
+            dist/ocean-control-centre-standalone.zip dist/SHA256SUMS
