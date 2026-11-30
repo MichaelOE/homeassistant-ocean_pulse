@@ -123,3 +123,5 @@ Final screenshot QA refinement: corrected heated-seat icon colour specificity so
 
 - Removed the redundant HA-layout banner from the standalone HA preview. The settings cog now occupies a slotted header position beside the connection pill; that preview shortcut is not added to the actual HA dashboard editor. The ordinary synthetic demo retains its safety label.
 - Focused phone/tablet/desktop header checks verify no horizontal overflow, cog adjacency, centred pill content and hidden banner. Final b6 CI and publication pending.
+
+- Added a Home/Away/Unknown summary icon from the existing device tracker state, linking to the Location section. Named zones outside Home count as Away; unavailable tracker states remain Unknown. Jumping to a hidden Location section reveals it without enabling external map tiles automatically.

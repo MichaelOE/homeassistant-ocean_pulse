@@ -128,7 +128,7 @@ try {
       await card
         .locator(".battery-summary .summary-status .action-icon")
         .count(),
-      3,
+      4,
     );
     assert.equal(
       await card
@@ -249,6 +249,7 @@ try {
       .click();
     for (const [name, target] of [
       ["View lock and door security details", "security"],
+      ["View vehicle location", "location"],
       ["View battery and charging details", "energy"],
       ["View range and energy details", "energy"],
       ["View vehicle sleep and diagnostic details", "diagnostics"],

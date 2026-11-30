@@ -470,7 +470,7 @@ test("summary icons preserve unknown state and charging navigates to energy", ()
     state: () => null,
     value: () => "—",
   });
-  assert.equal((html.match(/data-symbol="unknown"/g) || []).length, 3);
+  assert.equal((html.match(/data-symbol="unknown"/g) || []).length, 4);
   assert.doesNotMatch(html, /is-secure|is-active|is-alert/);
   assert.match(html, /data-nav="energy" data-control="nav-charging"/);
 });
@@ -639,4 +639,28 @@ test("boot terminology follows the configured English variant", () => {
   assert.equal(sandbox.check.bootTerm("en"), "Trunk");
   assert.equal(sandbox.check.bootTerm("en-GB"), "Boot");
   assert.equal(sandbox.check.bootTerm("en-AU"), "Boot");
+});
+
+test("presence summary uses tracker home/away/unknown state and navigates to Location", () => {
+  for (const [state, label] of [
+    ["home", "Home"],
+    ["not_home", "Away"],
+    ["Work", "Away"],
+    ["unknown", "Unknown"],
+    ["unavailable", "Unknown"],
+  ]) {
+    const c = {
+      state: (key) => (key === "device_location" ? { state } : null),
+      value: () => "—",
+    };
+    const html = OceanControlCentre.prototype.summaryStatuses.call(c);
+    assert.match(
+      html,
+      new RegExp(
+        'data-nav="location" data-control="nav-location"[^>]*aria-label="View vehicle location"[^>]*title="' +
+          label +
+          '"',
+      ),
+    );
+  }
 });

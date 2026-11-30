@@ -117,6 +117,7 @@ const demo = {
   previous_trip_driving_time: ["63", "min"],
   previous_trip_parked_time: ["22", "min"],
   previous_trip_start: ["Today, 08:30"],
+  device_location: ["home"],
   NETWORK_STATE: ["Connected"],
   POWER_MODE: ["Parked"],
   SYNC_ON: ["on"],
@@ -221,6 +222,8 @@ function resolve(rows, device, domain, key) {
 // Conventional automotive UI artwork; defrost vectors are credited in ASSET-NOTICES.md.
 const controlIcon = (key, heatLevel = null) => {
   const paths = {
+    home: '<path d="m3 11 9-8 9 8M5 10v11h5v-6h4v6h5V10"/>',
+    away: '<path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
     sleep: '<path d="M19 15A8 8 0 0 1 9 5a8 8 0 1 0 10 10Z"/>',
     awake:
       '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>',
@@ -957,6 +960,13 @@ class OceanControlCentre extends HTMLElement {
   }
   summaryStatuses() {
     const lock = flagValue(this.state("LOCK_STATUS"));
+    const locationState = this.state("device_location");
+    const presence =
+      missing(locationState) || String(locationState.state).trim() === ""
+        ? "Unknown"
+        : locationState.state === "home"
+          ? "Home"
+          : "Away";
     const sleep = String(this.value("CAR_ASLEEP")).toLowerCase();
     const charge = String(this.value("CHARGING")).toLowerCase();
     const charging = ["charging", "ac_charging", "dc_charging"].includes(
@@ -1003,6 +1013,14 @@ class OceanControlCentre extends HTMLElement {
         "View charging details",
         "energy",
         charging ? "is-active" : "",
+      ) +
+      badge(
+        "location",
+        presence === "Home" ? "home" : presence === "Away" ? "away" : "unknown",
+        presence,
+        "View vehicle location",
+        "location",
+        presence === "Home" ? "is-secure" : "",
       )
     );
   }
@@ -1437,6 +1455,10 @@ class OceanControlCentre extends HTMLElement {
       );
     this.shadowRoot.querySelectorAll("[data-nav]").forEach((button) =>
       button.addEventListener("click", () => {
+        if (button.dataset.nav === "location" && !this.cfg.show_location) {
+          this.cfg.show_location = true;
+          this.render();
+        }
         const section = this.shadowRoot.getElementById(
           "ocean-section-" + button.dataset.nav,
         );

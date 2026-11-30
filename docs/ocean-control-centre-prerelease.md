@@ -35,3 +35,5 @@ The standalone demo has an HA layout preview at `demo.html?ha=1`, which replaces
 - Terminology follows the HA profile language: English (en) and US English (en-US) use Trunk; British English (en-GB) uses Boot. Action labels, confirmations and Security labels use the same wording.
 
 - HA layout preview removes the redundant top banner and places the settings cog beside the connection pill. The banner and preview editor shortcut are standalone preview features, not extra HA dashboard chrome.
+
+- Added a Home/Away/Unknown summary icon from the existing device tracker state, linking to the Location section. Named zones outside Home count as Away; unavailable tracker states remain Unknown. Jumping to a hidden Location section reveals it without enabling external map tiles automatically.
