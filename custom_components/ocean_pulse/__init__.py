@@ -10,6 +10,7 @@ import logging
 import homeassistant
 from homeassistant.components.button import ButtonEntityDescription
 from homeassistant.components.lock import LockEntityDescription
+from homeassistant.components.select import SelectEntityDescription
 from homeassistant.components.sensor import SensorEntityDescription
 from homeassistant.components.switch import SwitchEntityDescription
 from homeassistant.config_entries import ConfigEntry
@@ -39,6 +40,7 @@ PLATFORMS: list[Platform] = [
     Platform.BUTTON,
     Platform.DEVICE_TRACKER,
     Platform.LOCK,
+    Platform.SELECT,
     Platform.SENSOR,
     Platform.SWITCH,
 ]
@@ -233,6 +235,7 @@ class OceanPulseBaseEntity(CoordinatorEntity):
     """Common base for OceanPulse entities."""
 
     _attr_attribution = "Data provided by OceanPulse API"
+    _attr_has_entity_name = True
 
     def __init__(
         self,
@@ -267,7 +270,6 @@ class OceanPulseButtonEntityDescription(ButtonEntityDescription):
     def __init__(
         self,
         key: str,
-        name: str,
         translation_key: str,
         icon: str,
         command: str,
@@ -275,7 +277,6 @@ class OceanPulseButtonEntityDescription(ButtonEntityDescription):
     ) -> None:
         super().__init__(key)
         self.key = key
-        self.name = name
         self.translation_key = translation_key
         self.icon = icon
         self.command = command
@@ -314,3 +315,22 @@ class OceanPulseLockEntityDescription(LockEntityDescription):
     lock_command: str
     unlock_command: str
     is_locked_fn: Callable[[Any], bool]
+
+
+@dataclass(frozen=True, kw_only=True)
+class OceanPulseSelectEntityDescription(SelectEntityDescription):
+    """Describes Ocean Pulse select entity."""
+
+    state_key: str
+    command: str
+    levels: dict[int, str]
+
+
+@dataclass(frozen=True, kw_only=True)
+class OceanPulseClimateSelectEntityDescription(SelectEntityDescription):
+    """Describes the Ocean Pulse cabin climate select entity."""
+
+    state_key: str
+    on_command: str
+    off_command: str
+    durations: tuple[int, ...]

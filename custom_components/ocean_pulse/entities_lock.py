@@ -5,7 +5,7 @@ from . import OceanPulseLockEntityDescription
 LOCKS: tuple[OceanPulseLockEntityDescription, ...] = (
     OceanPulseLockEntityDescription(
         key="doors_lock",
-        name="Door locks",
+        translation_key="doors_lock",
         icon="mdi:car-door-lock",
         state_key="LOCK_STATUS",
         lock_command="PKC_LOCK",

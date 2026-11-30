@@ -36,28 +36,200 @@
     },
     "entity": {
         "sensor": {
-            "vehicle_ready": {
-                "name": "Vehicle Ready"
+            "soc": {
+                "name": "HV battery"
+            },
+            "soh": {
+                "name": "HV battery health"
+            },
+            "hv_cap": {
+                "name": "HV battery capacity"
+            },
+            "instant_power_kw": {
+                "name": "HV battery power"
+            },
+            "instant_power_kw_charge": {
+                "name": "HV battery charge power"
+            },
+            "instant_power_kw_discharge": {
+                "name": "HV battery discharge power"
+            },
+            "range": {
+                "name": "Range"
+            },
+            "mileage": {
+                "name": "Odometer"
+            },
+            "current_trip": {
+                "name": "Current trip"
+            },
+            "previous_trip_distance": {
+                "name": "Previous trip distance"
+            },
+            "previous_trip_energy": {
+                "name": "Previous trip energy"
+            },
+            "previous_trip_regen": {
+                "name": "Previous trip regeneration"
+            },
+            "previous_trip_efficiency": {
+                "name": "Previous trip efficiency"
+            },
+            "previous_trip_avg_speed": {
+                "name": "Previous trip average speed"
+            },
+            "previous_trip_max_speed": {
+                "name": "Previous trip max speed"
+            },
+            "previous_trip_driving_time": {
+                "name": "Previous trip driving time"
+            },
+            "previous_trip_parked_time": {
+                "name": "Previous trip parked time"
+            },
+            "previous_trip_start": {
+                "name": "Previous trip start"
+            },
+            "battery_12v": {
+                "name": "12V battery voltage"
+            },
+            "outdoor_temp": {
+                "name": "Outdoor temperature"
+            },
+            "cabin_temp": {
+                "name": "Cabin temperature"
+            },
+            "driver_temp": {
+                "name": "Driver temp setpoint"
+            },
+            "pass_temp": {
+                "name": "Passenger temp setpoint"
+            },
+            "climate_state": {
+                "name": "Climate state"
+            },
+            "ac_state": {
+                "name": "Air conditioning state"
+            },
+            "fan_speed": {
+                "name": "Fan speed"
+            },
+            "recirculation": {
+                "name": "Recirculation"
+            },
+            "charging": {
+                "name": "Charging"
+            },
+            "ac_charge_lamp": {
+                "name": "AC charge lamp"
+            },
+            "dc_charge_lamp": {
+                "name": "DC charge lamp"
+            },
+            "ac_charge_lamp_color": {
+                "name": "AC charge lamp color"
+            },
+            "dc_charge_lamp_color": {
+                "name": "DC charge lamp color"
+            },
+            "network_state": {
+                "name": "Network state"
+            },
+            "car_asleep": {
+                "name": "Car sleep state"
+            },
+            "power_mode": {
+                "name": "Power mode"
+            },
+            "installed_version": {
+                "name": "Firmware version"
+            },
+            "installed_build": {
+                "name": "Firmware build"
+            },
+            "device_last_update": {
+                "name": "Device last update"
+            },
+            "last_parked_poll_at": {
+                "name": "Last parked poll"
+            },
+            "parked_poll_interval_s": {
+                "name": "Parked poll interval"
+            },
+            "device_name": {
+                "name": "Device name"
             }
         },
         "binary_sensor": {
-            "authorization_required": {
-                "name": "Authorization required",
-                "state": {
-                    "off": "Not required",
-                    "on": "Required"
-                }
+            "door_fl_open": {
+                "name": "Front left door"
             },
-            "permanent_cable_lock": {
-                "name": "Permanent cable lock"
+            "door_fr_open": {
+                "name": "Front right door"
+            },
+            "door_rl_open": {
+                "name": "Rear left door"
+            },
+            "door_rr_open": {
+                "name": "Rear right door"
+            },
+            "trunk_open": {
+                "name": "Trunk"
+            },
+            "climate_on": {
+                "name": "Climate"
+            },
+            "ac_auto": {
+                "name": "Air conditioning auto"
+            },
+            "front_defrost": {
+                "name": "Front defrost"
+            },
+            "rear_defrost": {
+                "name": "Rear defrost"
+            },
+            "scu_connected": {
+                "name": "SCU connected"
+            },
+            "sync_on": {
+                "name": "Sync"
             }
         },
         "button": {
-            "doors_lock": {
-                "name": "Doors lock"
+            "trunk_activate": {
+                "name": "Trunk"
+            }
+        },
+        "select": {
+            "cabin_climate": {
+                "name": "Cabin climate"
             },
-            "doors_unlock": {
-                "name": "Doors unlock"
+            "seat_heat_driver": {
+                "name": "Driver seat heat"
+            },
+            "seat_heat_passenger": {
+                "name": "Passenger seat heat"
+            },
+            "seat_heat_rear_left": {
+                "name": "Rear left seat heat"
+            },
+            "seat_heat_rear_right": {
+                "name": "Rear right seat heat"
+            }
+        },
+        "lock": {
+            "doors_lock": {
+                "name": "Door locks"
+            }
+        },
+        "switch": {
+            "steering_wheel_heat": {
+                "name": "Steering wheel heat"
+            }
+        },
+        "device_tracker": {
+            "device_location": {
+                "name": "Location"
             }
         }
     }

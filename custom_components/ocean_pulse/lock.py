@@ -34,7 +34,6 @@ class OceanPulseLock(OceanPulseBaseEntity, LockEntity):
         super().__init__(coordinator, -1)
         self.entity_description = description
         self._attr_unique_id = f"{coordinator.vin}_{description.key}"
-        self._attr_name = description.name
 
     @property
     def available(self) -> bool:

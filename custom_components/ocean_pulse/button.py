@@ -39,7 +39,6 @@ class OceanPulseButton(OceanPulseBaseEntity, ButtonEntity):
         self._coordinator: OceanPulseCoordinator = coordinator
         # self._state = 0
         self._attr_unique_id = f"{self._coordinator.vin}_{description.key}"
-        self._attr_name = f"{self._coordinator.alias} {description.name}"
 
     async def async_press(self) -> None:
         """Press the button."""
@@ -91,6 +90,12 @@ async def async_setup_entry(
         "doors_lock",
         "steering_wheel_heat_off",
         "steering_wheel_heat_on",
+        "driver_seat_heat_med",
+        "driver_seat_heat_off",
+        "passenger_seat_heat_med",
+        "passenger_seat_heat_off",
+        "cabin_temperature_15",
+        "cabin_climate_off",
     ):
         if entity_id := ent_reg.async_get_entity_id(
             "button", DOMAIN, f"{coordinator.vin}_{key}"

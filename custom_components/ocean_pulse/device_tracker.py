@@ -50,7 +50,6 @@ class DeviceTrackerSensor(OceanPulseBaseEntity, TrackerEntity):
         self._data = coordinator.data
         self.entity_description = sensor
         self._attr_unique_id = f"{self._coordinator.vin}_{self.entity_description.key}"
-        self._attr_name = f"{self._coordinator.alias} {self.entity_description.name}"
 
     @property
     def icon(self):
@@ -98,7 +97,7 @@ def get_sensor_by_key(key):
 DEVICE_TRACKER_SENSORS: tuple[SensorEntityDescription, ...] = (
     OceanPulseSensorEntityDescription(
         key="device_location",
-        name="Location",
+        translation_key="device_location",
         icon="mdi:crosshairs-gps",
     ),
 )

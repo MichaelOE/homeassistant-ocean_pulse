@@ -37,7 +37,6 @@ class OceanPulseSwitch(OceanPulseBaseEntity, SwitchEntity):
         super().__init__(coordinator, -1)
         self.entity_description = description
         self._attr_unique_id = f"{coordinator.vin}_{description.key}"
-        self._attr_name = description.name
         self._optimistic_state: bool | None = None
 
     @property
