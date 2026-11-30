@@ -1,21 +1,23 @@
 # Ocean Control Centre
 
-b9 creates a complete **Ocean** dashboard in the Home Assistant sidebar, with the live Ocean Control Centre card already installed in a full-width view.
+b10 adds a live settings cog, clearer energy graph axes/legends, a remembered vehicle map with its full car name, and independent desktop card columns. Remote commands default to enabled and still require confirmation.
+
+b9 introduced a complete **Ocean** dashboard in the Home Assistant sidebar, with the live Ocean Control Centre card already installed in a full-width view.
 
 A separate Home Assistant dashboard integration for an **existing Ocean Pulse installation**. Install this alongside Ocean Pulse: it does not replace `custom_components/ocean_pulse`, create another vehicle pairing, redeem pairing codes, store cloud credentials or start another polling loop.
 
-The dashboard reads the states already exposed by Ocean Pulse. Optional remote actions use its existing HA buttons/switches and require confirmation. Controls are disabled by default.
+The dashboard reads the states already exposed by Ocean Pulse. Optional remote actions use its existing HA buttons/switches and require confirmation. Controls are enabled by default and each vehicle command asks for confirmation.
 
 ## Fresh install through Marketplace
 
 1. Leave your existing Ocean Pulse integration installed and paired.
 2. In **Settings → Marketplace → Add from link**, add `https://github.com/jdebardi/homeassistant-ocean_pulse`.
-3. In your fork’s existing Marketplace entry, use **Menu → Include pre-releases**, then **Menu → Install another version → Version** and select `v1.2.6b9`. This tag comes from the temporary `test/ocean-control-centre-isolated` branch and changes only the test package’s domain. The original main and feature branches are unchanged. The selected package is named Ocean Control Centre; stop if the dialog still reports an `ocean_pulse` ownership conflict.
+3. In your fork’s existing Marketplace entry, use **Menu → Include pre-releases**, then **Menu → Install another version → Version** and select `v1.2.6b10`. This tag comes from the temporary `test/ocean-control-centre-isolated` branch and changes only the test package’s domain. The original main and feature branches are unchanged. The selected package is named Ocean Control Centre; stop if the dialog still reports an `ocean_pulse` ownership conflict.
 4. Install and restart Home Assistant.
 5. In **Settings → Devices & services → Add integration**, choose **Ocean Control Centre** and confirm. This setup asks for no pairing code, VIN or cloud account.
-6. Refresh the browser and open **Ocean** in the sidebar. The complete dashboard and module resource are created automatically; the card discovers your existing Ocean Pulse vehicle. Demo mode and remote commands are off. Use the card editor to select a vehicle if you have more than one.
+6. Refresh the browser and open **Ocean** in the sidebar. The complete dashboard and module resource are created automatically; the card discovers your existing Ocean Pulse vehicle. Demo mode is off; remote commands are enabled with confirmation. Use the card editor to select a vehicle if you have more than one.
 
-**Updating from b8:** install b9 and restart Home Assistant. Your existing Ocean Control Centre setup creates the dashboard automatically; there is no need to remove or add the integration again.
+**Updating from b8/b9:** install b10 and restart Home Assistant. Your existing Ocean Control Centre setup creates the dashboard automatically; there is no need to remove or add the integration again.
 
 The dashboard is a normal editable Home Assistant dashboard. Your changes survive restarts; an intentionally deleted dashboard stays deleted. An occupied dashboard address is left alone and a free address is used. Automatic creation uses HA’s existing dashboard collection and falls back to manual setup if a future HA version changes that interface. On those versions, add a dashboard and use the card configuration below.
 
@@ -37,13 +39,15 @@ The fallback manual card configuration is:
 ```yaml
 type: custom:ocean-control-centre
 demo: false
-remote_controls: false
+remote_controls: true
 enable_3d: true
 ```
 
 ## Features
 
 Locally bundled 3D model and renderer; compact battery/status shortcuts; visual Security and Climate; recorded energy graphs; native HA map; configurable card order; RHD/LHD seat placement; supported confirmed vehicle actions with pending feedback; and HA English Boot/Trunk terminology. Paint, wheels and appearance are editable in the card editor.
+
+The card follows your HA theme: open your profile, then Appearance to choose light/dark. The cog next to the connection pill opens HA’s card editor for administrators on editable dashboards. Existing explicit remote-controls settings are preserved; if b9 created your card with controls off, enable them once using this cog and save. Map opt-in is remembered per browser, dashboard and vehicle. Its marker shows a car symbol and the full vehicle name instead of tracker initials.
 
 Vehicle pairing and telemetry remain owned by the existing Ocean Pulse integration. This package has no backend API client and requires no new car authentication.
 

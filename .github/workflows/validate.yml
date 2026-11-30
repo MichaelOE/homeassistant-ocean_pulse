@@ -55,12 +55,12 @@ jobs:
         with:
           name: ocean-control-centre-independent
           path: dist
-      - name: Publish isolated b9 dashboard package
+      - name: Publish isolated b10 dashboard package
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(python3 -c 'import json; print(json.load(open("custom_components/ocean_control_centre/manifest.json"))["version"])')
-          test "$version" = '1.2.6b9'
+          test "$version" = '1.2.6b10'
           test ! -d custom_components/ocean_pulse
           gh release create "v$version" --target "$GITHUB_SHA" \
             --title "Ocean Control Centre v$version — separate test install" \

@@ -1,8 +1,8 @@
-# Independent b9 test package
+# Independent b10 test package
 
 - Temporary branch `test/ocean-control-centre-isolated` in the existing `jdebardi/homeassistant-ocean_pulse` fork. No new repository; main and the original feature branch are unchanged.
 - Only `custom_components/ocean_control_centre` is shipped. No Ocean Pulse backend, pairing client, cloud credentials or coordinator. Existing Ocean Pulse owns pairing, polling, vehicle entities and actions.
-- Automatic native storage dashboard: sidebar title Ocean, full-width live card, demo and remote controls off. Card resource registration precedes dashboard creation.
+- Automatic native storage dashboard: sidebar title Ocean, full-width live card, demo off, remote controls enabled with per-action confirmation. Card resource registration precedes dashboard creation.
 - Uses HA's existing live dashboard collection, never a second storage writer. Unsupported versions log a manual-setup fallback. No existing dashboard content is overwritten.
 - Config entry remembers only its own dashboard identity. Repeated and concurrent setup preserve edits; intentional deletion stays deleted; occupied URLs use a suffix. b8 upgrades create the dashboard on restart without re-adding the integration.
 - Local validation: 24 frontend unit tests and 18 Python setup/registration/isolation/dashboard tests. CI also runs HACS, Hassfest, full browser checks and release packaging.
@@ -16,3 +16,11 @@
 
 The user reported a Marketplace domain-change warning while b9 was still building. Observed b8 installed and configured under ocean_control_centre, despite the old Ocean Pulse repository display name. Selected Menu → Install another version → v1.2.6b9; the dialog now offers Update from b8 to b9 with no domain warning displayed. Update was not pressed; actual install-time validation and native dashboard creation await user testing. Keep MichaelOE Ocean Pulse installed and paired. Do not select b7 or older packages that contain the original backend domain.
 
+
+## b10 changes
+
+Live cog dispatches HA’s native ll-edit-card event at the containing card’s exact path; the HA editor owns saving and permissions. Unsupported or ambiguous layouts fall back to native dashboard editing without writing configuration. Remote controls default true for new cards/dashboards; explicit existing false settings remain respected.
+
+Recorder charts have numbered scales, units, first/last timestamps, a series key, latest/minimum/maximum values and unavailable-data gaps. Map opt-in persists locally per dashboard/vehicle and its native name label shows a car symbol plus the full vehicle name. Desktop cards retain configured DOM order and span natural height in independent columns; ResizeObserver tracks resizing and async content. Mobile uses one column.
+
+b10 validation/publication pending.

@@ -183,7 +183,7 @@ const bootName = (card) =>
 const defaults = {
   card_order: defaultCardOrder,
   demo: false,
-  remote_controls: false,
+  remote_controls: true,
   enable_3d: true,
   steering: "rhd",
   colour: "#46515c",
@@ -301,6 +301,7 @@ class OceanControlCentre extends HTMLElement {
   setConfig(c) {
     this.clearLockRequest();
     this.clearBootRequest();
+    this.rawConfig = c;
     this.cfg = { ...defaults, ...c };
     this.localCardOrder = null;
     try {
@@ -339,6 +340,7 @@ class OceanControlCentre extends HTMLElement {
     this.clearLockRequest();
     this.clearBootRequest();
     this.disposeTwin();
+    this.masonryObserver?.disconnect();
     this.historyToken++;
     this.historyLoading = false;
   }
@@ -434,7 +436,7 @@ class OceanControlCentre extends HTMLElement {
     return document.createElement("ocean-control-centre-editor");
   }
   static getStubConfig() {
-    return { demo: true, remote_controls: false };
+    return { demo: false, remote_controls: true };
   }
   async discover() {
     if (
@@ -803,7 +805,15 @@ class OceanControlCentre extends HTMLElement {
       }))
       .filter((r) => Number.isFinite(r.t));
     const values = samples.filter((r) => r.v !== null);
-    const unit = this.state(key)?.attributes.unit_of_measurement || "";
+    const unit =
+      this.state(key)?.attributes.unit_of_measurement ||
+      {
+        SOC: "%",
+        HV_CAP: "kWh",
+        INSTANT_POWER_KW_CHARGE: "kW",
+        INSTANT_POWER_KW_DISCHARGE: "kW",
+      }[key] ||
+      "";
     if (!values.length)
       return (
         '<div class="chart"><span>' +
@@ -834,7 +844,7 @@ class OceanControlCentre extends HTMLElement {
       if (i % stride && i !== samples.length - 1) continue;
       path +=
         (active ? "L" : "M") +
-        (((r.t - begin) / span) * 300).toFixed(2) +
+        (52 + ((r.t - begin) / span) * 248).toFixed(2) +
         "," +
         (86 - ((r.v - lo) / (hi - lo)) * 76).toFixed(2);
       active = true;
@@ -849,27 +859,24 @@ class OceanControlCentre extends HTMLElement {
       maximum.toFixed(1) +
       " " +
       unit;
-    return (
-      '<div class="chart"><div class="chart-title"><span>' +
-      esc(label) +
-      "</span><strong>" +
-      esc(hi.toFixed(1) + " " + unit) +
-      '</strong></div><svg viewBox="0 0 300 94" role="img" aria-label="' +
-      esc(desc) +
-      '"><path class="chart-grid" d="M0 10H300 M0 48H300 M0 86H300"/><path class="chart-line" d="' +
-      path +
-      '"/></svg><div class="chart-title muted"><small>' +
-      esc(
-        new Date(begin).toLocaleString(this._hass?.locale?.language, {
-          hour: "2-digit",
-          minute: "2-digit",
-          month: "short",
-          day: "numeric",
-        }),
-      ) +
-      "</small><small>Latest record</small></div></div>"
-    );
+    const format = (v) =>
+      Number(v.toFixed(1)).toLocaleString(this._hass?.locale?.language);
+    const time = (t) =>
+      new Date(t).toLocaleString(this._hass?.locale?.language, {
+        hour: "2-digit",
+        minute: "2-digit",
+        month: "short",
+        day: "numeric",
+      });
+    const ticks = [hi, (lo + hi) / 2, lo]
+      .map(
+        (v, i) =>
+          `<text class="chart-axis" x="46" y="${13 + i * 38}" text-anchor="end">${esc(format(v))}</text>`,
+      )
+      .join("");
+    return `<div class="chart"><div class="chart-title"><span>${esc(label)} <span class="chart-unit">(${esc(unit)})</span></span><strong>Latest ${esc(format(values.at(-1).v) + " " + unit)}</strong></div><svg viewBox="0 0 306 100" role="img" aria-label="${esc(desc)}"><path class="chart-grid" d="M52 10H300 M52 48H300 M52 86H300"/>${ticks}<path class="chart-line" d="${path}"/></svg><div class="chart-time"><small>${esc(time(begin))}</small><small>${esc(time(begin + span))}</small></div><div class="chart-legend"><span><i></i>${esc(label)}</span><span>Min ${esc(format(minimum) + " " + unit)} · Max ${esc(format(maximum) + " " + unit)}</span></div></div>`;
   }
+
   visualReadout(key, label, icon, css = "") {
     const id = this.state(key)?.entity_id,
       value = this.value(key),
@@ -1068,6 +1075,93 @@ class OceanControlCentre extends HTMLElement {
     const time = stamp == null ? NaN : new Date(stamp).getTime();
     return { valid, lat, lon, time };
   }
+  vehicleName() {
+    const device = this.devices.find((d) => d.id === this.device);
+    return this.cfg.name || device?.name_by_user || device?.name || "Ocean";
+  }
+  mapStorageKey() {
+    return (
+      "ocean-control-centre:map:" +
+      JSON.stringify([
+        window.location?.pathname || "",
+        this.device || this.cfg.device_id || "automatic",
+      ])
+    );
+  }
+  mapEnabled() {
+    try {
+      return (
+        this.mapAllowed || localStorage.getItem(this.mapStorageKey()) === "true"
+      );
+    } catch {
+      return this.mapAllowed;
+    }
+  }
+  openSettings() {
+    // Use HA's own editor and save flow rather than writing dashboard storage.
+    let node = this,
+      view,
+      cardConfig;
+    while (node) {
+      if (!cardConfig && node.localName === "hui-card")
+        cardConfig = node.config;
+      if (node.localName === "hui-view") {
+        view = node;
+        break;
+      }
+      node = node.parentElement || node.getRootNode?.().host;
+    }
+    if (
+      view?.lovelace &&
+      this._hass?.user?.is_admin &&
+      view.lovelace.mode === "storage"
+    ) {
+      const root = view.lovelace.config;
+      const matches = [],
+        exact = [];
+      const visit = (value, path) => {
+        if (!value || typeof value !== "object") return;
+        if (value === cardConfig) exact.push(path);
+        if (
+          value.type === "custom:ocean-control-centre" &&
+          JSON.stringify(value) === JSON.stringify(this.rawConfig)
+        )
+          matches.push(path);
+        for (const [key, child] of Object.entries(value)) {
+          if (child && typeof child === "object")
+            visit(child, [...path, Array.isArray(value) ? Number(key) : key]);
+        }
+      };
+      visit(root.views[view.index], ["views", view.index]);
+      const paths = exact.length ? exact : matches;
+      if (paths.length === 1) {
+        this.dispatchEvent(
+          new CustomEvent("ll-edit-card", {
+            detail: { path: paths[0] },
+            bubbles: true,
+            composed: true,
+          }),
+        );
+        return;
+      }
+      view.lovelace.setEditMode(true);
+    }
+    this.notice =
+      "Open Edit dashboard, then edit this card to change settings. An administrator and an editable dashboard are required.";
+    this.render();
+  }
+  syncMasonry() {
+    this.masonryObserver?.disconnect();
+    const cards = [...this.shadowRoot.querySelectorAll(".grid > .section")];
+    const fit = () =>
+      cards.forEach((card) => {
+        card.style.gridRowEnd =
+          "span " + Math.ceil(card.getBoundingClientRect().height + 16);
+      });
+    fit();
+    this.masonryObserver = new ResizeObserver(fit);
+    cards.forEach((card) => this.masonryObserver.observe(card));
+  }
   async syncMap() {
     const host = this.shadowRoot.querySelector(".map-host");
     if (!host) return;
@@ -1076,7 +1170,7 @@ class OceanControlCentre extends HTMLElement {
         '<svg class="demo-map" viewBox="0 0 600 210" role="img" aria-label="Illustrative synthetic map; no real vehicle location"><rect width="600" height="210" fill="#203943"/><path d="M0 170Q150 40 300 155T600 130" fill="none" stroke="#365b65" stroke-width="65"/><g stroke="#6e8992" stroke-width="8" fill="none"><path d="M0 20L600 180 M80 0L160 210 M400 0L360 210 M0 110L600 60"/></g><circle cx="300" cy="105" r="25" fill="#64debe" opacity=".18"/><circle cx="300" cy="105" r="9" fill="#64debe" stroke="white" stroke-width="3"/><text x="300" y="158" text-anchor="middle" fill="white" font-size="13">SYNTHETIC LOCATION</text></svg>';
       return;
     }
-    if (!this.mapAllowed || !this.location().valid) return;
+    if (!this.mapEnabled() || !this.location().valid) return;
     const token = this.generation,
       device = this.device;
     try {
@@ -1085,7 +1179,13 @@ class OceanControlCentre extends HTMLElement {
         if (token !== this.generation || device !== this.device) return;
         this.mapCard = helpers.createCardElement({
           type: "map",
-          entities: [this.id("device_tracker", "device_location")],
+          entities: [
+            {
+              entity: this.id("device_tracker", "device_location"),
+              name: "🚗 " + this.vehicleName(),
+              label_mode: "name",
+            },
+          ],
           hours_to_show: 0,
           default_zoom: 14,
         });
@@ -1290,7 +1390,7 @@ class OceanControlCentre extends HTMLElement {
         ? '<div class="map-host"></div>' +
           (loc.demo
             ? ""
-            : this.mapAllowed
+            : this.mapEnabled()
               ? ""
               : '<p>Display the vehicle on Home Assistant’s map. Map tiles use Home Assistant’s configured provider.</p><button id="load-map">Show vehicle map</button>') +
           '<p class="muted">' +
@@ -1324,7 +1424,7 @@ class OceanControlCentre extends HTMLElement {
       (this.cfg.demo
         ? "DEMO · NO CONNECTION"
         : esc(this.value("SCU_CONNECTED")) + " · SCU") +
-      '</button><slot name="settings"></slot></div></header>' +
+      '</button><slot name="settings"><button class="settings-cog" id="card-settings" aria-label="Card settings" title="Card settings"><ha-icon icon="mdi:cog"></ha-icon></button></slot></div></header>' +
       selector +
       this.quickControls() +
       '<p role="status" aria-live="polite">' +
@@ -1426,12 +1526,19 @@ class OceanControlCentre extends HTMLElement {
       '</div><footer><a href="' +
       new URL("./ASSET-NOTICES.md", import.meta.url).href +
       '" target="_blank" rel="noopener">3D model credits & licences</a><span>Ocean Control Centre · development preview</span></footer></ha-card>';
+    this.syncMasonry();
+    this.shadowRoot
+      .querySelector("#card-settings")
+      ?.addEventListener("click", () => this.openSettings());
     if (this.cfg.enable_3d) this.syncTwin();
     if (this.cfg.show_location) this.syncMap();
     this.shadowRoot
       .querySelector("#load-map")
       ?.addEventListener("click", () => {
         this.mapAllowed = true;
+        try {
+          localStorage.setItem(this.mapStorageKey(), "true");
+        } catch {}
         this.render();
       });
     this.shadowRoot

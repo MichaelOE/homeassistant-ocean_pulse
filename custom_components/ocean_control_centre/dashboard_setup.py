@@ -44,14 +44,14 @@ def _live_collection(hass: HomeAssistant) -> Any:
 
 
 def default_dashboard() -> dict[str, Any]:
-    """A ready-to-use full-width card; real actions remain disabled."""
+    """A ready-to-use full-width card; real actions require confirmation."""
     return {
         "title": "Ocean",
         "views": [{
             "title": "Ocean", "path": "vehicle", "type": "panel",
             "cards": [{
                 "type": "custom:ocean-control-centre", "demo": False,
-                "remote_controls": False, "enable_3d": True,
+                "remote_controls": True, "enable_3d": True,
             }],
         }],
     }

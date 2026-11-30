@@ -93,7 +93,7 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(entry.data["dashboard_id"], path)
         view = dashboards[path].config["views"][0]
         self.assertEqual(view["type"], "panel")
-        self.assertEqual(view["cards"], [{"type": "custom:ocean-control-centre", "demo": False, "remote_controls": False, "enable_3d": True}])
+        self.assertEqual(view["cards"], [{"type": "custom:ocean-control-centre", "demo": False, "remote_controls": True, "enable_3d": True}])
         self.assertEqual(dashboards[None].config, original)
         self.assertEqual(hass.data["ocean_pulse"], {"pairing": "synthetic-existing-pairing"})
 

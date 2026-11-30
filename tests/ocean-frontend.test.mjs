@@ -312,7 +312,7 @@ test("history draws gaps for unavailable samples and safely handles no data", ()
     state: () => ({ state: "60", attributes: { unit_of_measurement: "%" } }),
   };
   const markup = OceanControlCentre.prototype.graph.call(c, "SOC", "Battery");
-  assert.match(markup, /d="M0.00,48.00M300.00,40.40"/);
+  assert.match(markup, /d="M52.00,48.00M300.00,40.40"/);
   c.history = {};
   assert.match(
     OceanControlCentre.prototype.graph.call(c, "SOC", "Battery"),
