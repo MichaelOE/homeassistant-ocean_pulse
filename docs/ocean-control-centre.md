@@ -1,0 +1,11 @@
+# Ocean Control Centre architecture
+
+The dashboard ships inside custom_components/ocean_pulse/frontend and uses the existing integration's HA entities and services. There is no browser cloud API connection or extra vehicle pairing/polling client. frontend_setup.py schedules UI setup after HA starts: serve local files, register the module, then create a native editable Ocean dashboard. dashboard_setup.py retains HA's live dashboard collection and records only the owned dashboard identity by merging existing config entry data. Existing dashboard content/deletion and other dashboards win. Unsupported HA interfaces fall back without modifying existing content.
+
+The custom card discovers Ocean Pulse devices/entities through HA's registries. Explicit device/platform/key resolution prevents commands being sent to another vehicle. Readings retain unknown/unavailable states; the 3D pose is illustrative and never certifies security. The visual editor changes appearance, controls, history and ordering. The live cog delegates saving to HA's native editor at the exact containing card path.
+
+Recorder supplies bounded energy history. Native HA map rendering is allowed by an explicit, locally remembered opt-in. Its car/name label overrides tracker initials. Telemetry rendering reconciles existing DOM rather than recreating the card. Live map and renderer subtrees and measured masonry rows remain attached, preserving camera, page position and focus. Button handlers are replaced rather than accumulated. Vehicle selection/config changes deliberately reset the corresponding map/history state.
+
+Actions use only supported HA buttons/switches and require confirmation. A successful service submission is not confirmation of the car's resulting state. Lock and boot pending indicators wait for fresh telemetry or time out. Immediate hazard feedback represents a submitted user action, not proof the vehicle changed state. Front seat commands currently support Medium/off; reported Low/Medium/High levels remain visualised. Climate start currently exposes 15 minutes.
+
+The model, renderer and notices are bundled locally. Build scripts pin npm versions and model revision/checksum. Preserve their licences and attribution. The synthetic demo and browser tests cannot call a real vehicle. See testing/migration and release guides for installation and publishing.

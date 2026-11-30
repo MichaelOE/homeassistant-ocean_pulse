@@ -1,0 +1,688 @@
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+const path = new URL(
+  "../custom_components/ocean_pulse/frontend/ocean-control-centre.js",
+  import.meta.url,
+);
+const source = readFileSync(path, "utf8")
+  .replace(/^import .*;\n/, "")
+  .replaceAll("import.meta.url", '"http://localhost/card.js"')
+  .replace("import.meta.url", '"http://localhost/card.js"')
+  .replace("import.meta.url", '"http://localhost/card.js"');
+const scheduled = [];
+const sandbox = {
+  setTimeout: (fn, delay) => {
+    scheduled.push({ fn, delay });
+    return scheduled.length;
+  },
+  clearTimeout: (id) => {
+    if (scheduled[id - 1]) scheduled[id - 1].cleared = true;
+  },
+  HTMLElement: class {},
+  customElements: { get() {}, define() {} },
+  window: {},
+  Intl,
+  URL,
+  console,
+  Date,
+  styles: "",
+};
+vm.createContext(sandbox);
+vm.runInContext(
+  source +
+    "\n globalThis.check={resolve,binaryLabel,missing,flagValue,numeric,cardOrder,bootTerm,OceanControlCentre};",
+  sandbox,
+);
+const {
+  resolve,
+  binaryLabel,
+  missing,
+  flagValue,
+  numeric,
+  OceanControlCentre,
+} = sandbox.check;
+const row = (id, key, device = "a", platform = "ocean_pulse") => ({
+  entity_id: id,
+  unique_id: "VIN_" + key,
+  device_id: device,
+  platform,
+});
+test("exact device/domain/key, even when entity renamed", () => {
+  const rows = [
+    row("button.renamed", "doors_lock"),
+    row("button.other", "doors_lock", "b"),
+    row("button.bad", "extra_doors_lock"),
+    row("button.external", "doors_lock", "a", "other"),
+  ];
+  assert.equal(resolve(rows, "a", "button", "doors_lock"), "button.renamed");
+  assert.equal(resolve(rows, null, "button", "doors_lock"), null);
+  assert.equal(resolve(rows, "a", "sensor", "doors_lock"), null);
+});
+test("ambiguous and disabled targets rejected", () => {
+  const a = row("button.one", "doors_lock"),
+    b = row("button.two", "doors_lock");
+  assert.equal(resolve([a, b], "a", "button", "doors_lock"), null);
+  assert.equal(
+    resolve([{ ...a, disabled_by: "user" }], "a", "button", "doors_lock"),
+    null,
+  );
+});
+test("lock polarity and missing states", () => {
+  assert.equal(binaryLabel("LOCK_STATUS", "on"), "Unlocked");
+  assert.equal(binaryLabel("LOCK_STATUS", "off"), "Locked");
+  assert.equal(missing({ state: "unavailable" }), true);
+  assert.equal(missing({ state: "unknown" }), true);
+});
+test("demo and disabled controls cannot call services", async () => {
+  let calls = 0;
+  const card = {
+    busy: false,
+    cfg: { demo: true, remote_controls: true },
+    render() {},
+    _hass: {
+      callService() {
+        calls++;
+      },
+    },
+  };
+  await OceanControlCentre.prototype.command.call(
+    card,
+    "button",
+    "doors_unlock",
+    "Unlock",
+    "press",
+  );
+  assert.equal(calls, 0);
+  assert.match(card.notice, /simulated/);
+  card.cfg = { demo: false, remote_controls: false };
+  await OceanControlCentre.prototype.command.call(
+    card,
+    "button",
+    "doors_unlock",
+    "Unlock",
+    "press",
+  );
+  assert.equal(calls, 0);
+});
+
+test("malformed binary and numeric telemetry stays unknown", () => {
+  for (const state of ["unknown", "unavailable", "invalid", "", null]) {
+    assert.equal(flagValue({ state }), null);
+    assert.equal(binaryLabel("LOCK_STATUS", state), "—");
+  }
+  for (const state of [
+    "unknown",
+    "unavailable",
+    "invalid",
+    "",
+    null,
+    "Infinity",
+  ])
+    assert.equal(numeric({ state }), null);
+  assert.equal(numeric({ state: "0" }), 0);
+  assert.equal(flagValue({ state: "off" }), 0);
+});
+function commandCard() {
+  return {
+    busy: false,
+    generation: 1,
+    device: "a",
+    cfg: { remote_controls: true },
+    notice: "",
+    render() {},
+    id() {
+      return "button.renamed";
+    },
+    _hass: {
+      states: { "button.renamed": { state: "unknown" } },
+      callService: async () => {},
+    },
+  };
+}
+test("real controls require confirmation and use exact resolved target", async () => {
+  const c = commandCard();
+  let calls = 0,
+    confirmations = 0;
+  c._hass.callService = async (d, s, target) => {
+    calls++;
+    assert.equal(d, "button");
+    assert.equal(s, "press");
+    assert.equal(target.entity_id, "button.renamed");
+  };
+  sandbox.window.confirm = () => {
+    confirmations++;
+    return false;
+  };
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "doors_unlock",
+    "Unlock",
+    "press",
+  );
+  assert.equal(calls, 0);
+  sandbox.window.confirm = () => {
+    confirmations++;
+    return true;
+  };
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "doors_unlock",
+    "Unlock",
+    "press",
+  );
+  assert.equal(calls, 1);
+  assert.equal(confirmations, 2);
+  assert.match(c.notice, /Check vehicle telemetry/);
+  c._hass.states["button.renamed"].state = "unavailable";
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "doors_unlock",
+    "Unlock",
+    "press",
+  );
+  assert.equal(calls, 1);
+});
+test("in-flight controls prevent duplicate commands and report failure", async () => {
+  const c = commandCard();
+  let done,
+    calls = 0;
+  sandbox.window.confirm = () => true;
+  c._hass.callService = () => {
+    calls++;
+    return new Promise((resolve) => {
+      done = resolve;
+    });
+  };
+  const pending = OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "doors_lock",
+    "Lock",
+    "press",
+  );
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "doors_lock",
+    "Lock",
+    "press",
+  );
+  assert.equal(calls, 1);
+  done();
+  await pending;
+  assert.equal(c.busy, false);
+  c._hass.callService = async () => {
+    throw Error("synthetic failure");
+  };
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "doors_lock",
+    "Lock",
+    "press",
+  );
+  assert.match(c.notice, /Command failed/);
+  assert.equal(c.busy, false);
+});
+test("location rejects unavailable trackers and invalid coordinates; no fabricated GPS timestamp", () => {
+  for (const state of [
+    null,
+    { state: "unavailable", attributes: { latitude: 0, longitude: 0 } },
+    { state: "home", attributes: { latitude: 91, longitude: 0 } },
+    { state: "home", attributes: { latitude: null, longitude: 0 } },
+  ]) {
+    assert.equal(
+      OceanControlCentre.prototype.location.call({
+        cfg: {},
+        state: () => state,
+      }).valid,
+      false,
+    );
+  }
+  const l = OceanControlCentre.prototype.location.call({
+    cfg: {},
+    state: () => ({
+      state: "not_home",
+      last_updated: new Date().toISOString(),
+      attributes: { latitude: 0, longitude: 0 },
+    }),
+  });
+  assert.equal(l.valid, true);
+  assert.equal(Number.isNaN(l.time), true);
+});
+test("history is throttled, uses only resolved sensors and ignores late responses after a vehicle switch", async () => {
+  let calls = 0,
+    finish;
+  const c = {
+    cfg: { show_history: true, history_hours: 24 },
+    loaded: true,
+    device: "a",
+    historyToken: 0,
+    historyStamp: 0,
+    id: (d, k) => (k === "SOC" ? "sensor.renamed" : null),
+    render() {},
+    _hass: {
+      callApi: async (method, path) => {
+        calls++;
+        assert.equal(method, "GET");
+        assert.match(path, /filter_entity_id=sensor.renamed/);
+        return [
+          [
+            {
+              entity_id: "sensor.renamed",
+              state: "72",
+              last_changed: new Date().toISOString(),
+            },
+          ],
+        ];
+      },
+    },
+  };
+  await OceanControlCentre.prototype.loadHistory.call(c);
+  await OceanControlCentre.prototype.loadHistory.call(c);
+  assert.equal(calls, 1);
+  assert.equal(c.history["sensor.renamed"][0].state, "72");
+  c._hass.callApi = () =>
+    new Promise((resolve) => {
+      finish = resolve;
+    });
+  const old = c.history;
+  const pending = OceanControlCentre.prototype.loadHistory.call(c, true);
+  c.historyToken++;
+  finish([[{ entity_id: "sensor.old", state: "9" }]]);
+  await pending;
+  assert.equal(c.history, old);
+});
+test("history draws gaps for unavailable samples and safely handles no data", () => {
+  const c = {
+    cfg: { show_history: true },
+    history: {
+      "sensor.soc": [
+        { state: "50", last_changed: "2026-01-01T00:00:00Z" },
+        { state: "unavailable", last_changed: "2026-01-01T01:00:00Z" },
+        { state: "60", last_changed: "2026-01-01T02:00:00Z" },
+      ],
+    },
+    id: () => "sensor.soc",
+    state: () => ({ state: "60", attributes: { unit_of_measurement: "%" } }),
+  };
+  const markup = OceanControlCentre.prototype.graph.call(c, "SOC", "Battery");
+  assert.match(markup, /d="M52.00,48.00M300.00,40.40"/);
+  c.history = {};
+  assert.match(
+    OceanControlCentre.prototype.graph.call(c, "SOC", "Battery"),
+    /No recorded history/,
+  );
+});
+
+test("quick controls use reported state to choose one action per function", () => {
+  const c = {
+    cfg: { demo: true, remote_controls: true },
+    busy: false,
+    state: (k) => ({
+      state: {
+        CLIMATE_ON: "on",
+        LOCK_STATUS: "off",
+        STEERING_WHEEL_HEAT: "on",
+      }[k],
+    }),
+    value: (k) =>
+      ({ SEAT_HEAT_DRIVER: "Off", SEAT_HEAT_PASSENGER: "High" })[k] || "—",
+    controlAvailable: () => true,
+  };
+  const html = OceanControlCentre.prototype.quickControls.call(c);
+  assert.match(html, /data-key="cabin_climate_off"/);
+  assert.doesNotMatch(html, /data-key="cabin_temperature_15"/);
+  assert.match(html, /data-key="doors_unlock"/);
+  assert.doesNotMatch(html, /data-key="doors_lock"/);
+  assert.match(html, /data-key="driver_seat_heat_med"/);
+  assert.doesNotMatch(html, /data-key="driver_seat_heat_off"/);
+  assert.match(html, /data-key="passenger_seat_heat_off"/);
+  assert.doesNotMatch(html, /data-key="passenger_seat_heat_med"/);
+  assert.equal((html.match(/data-steer=/g) || []).length, 1);
+  assert.match(html, /data-steer="off"/);
+  assert.equal((html.match(/heat-wave is-lit/g) || []).length, 3);
+  c.cfg.remote_controls = false;
+  assert.equal(OceanControlCentre.prototype.quickControls.call(c), "");
+});
+test("unknown quick-control state does not guess lock or climate status", () => {
+  const c = {
+    cfg: { demo: true, remote_controls: true },
+    state: () => null,
+    value: () => "—",
+    controlAvailable: () => true,
+  };
+  const html = OceanControlCentre.prototype.quickControls.call(c);
+  assert.match(html, /data-key="doors_unlock"/);
+  assert.match(html, /data-key="doors_lock"/);
+  assert.match(html, /data-key="cabin_climate_off"/);
+  assert.match(html, /data-key="cabin_temperature_15"/);
+  assert.match(html, /State unknown/);
+  assert.doesNotMatch(html, /heat-wave is-lit/);
+  c.lockPending = { expected: 1 };
+  const pending = OceanControlCentre.prototype.quickControls.call(c);
+  assert.equal((pending.match(/data-control="locks"/g) || []).length, 1);
+  assert.match(pending, /Unlocking…/);
+});
+
+test("boot action follows confirmed telemetry and demo activation toggles both ways", async () => {
+  const c = {
+    cfg: {
+      demo: true,
+      remote_controls: true,
+      demo_states: { TRUNK_OPEN: ["off"] },
+    },
+    state: (k) => ({ state: c.cfg.demo_states[k]?.[0] || "off" }),
+    value: () => "Off",
+    controlAvailable: () => true,
+    render() {},
+  };
+  assert.match(
+    OceanControlCentre.prototype.quickControls.call(c),
+    /data-label="Open boot"/,
+  );
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "trunk_activate",
+    "Open boot",
+    "press",
+  );
+  assert.equal(c.cfg.demo_states.TRUNK_OPEN[0], "on");
+  assert.match(
+    OceanControlCentre.prototype.quickControls.call(c),
+    /data-label="Close boot"/,
+  );
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "trunk_activate",
+    "Close boot",
+    "press",
+  );
+  assert.equal(c.cfg.demo_states.TRUNK_OPEN[0], "off");
+  c.state = () => null;
+  assert.match(
+    OceanControlCentre.prototype.quickControls.call(c),
+    /data-label="Activate boot"/,
+  );
+});
+
+test("visual security never treats missing telemetry as locked or closed", () => {
+  const c = {
+    cfg: { colour: "#a5adb6", steering: "rhd" },
+    state: () => null,
+    value: () => "—",
+  };
+  c.visualReadout = (...args) =>
+    OceanControlCentre.prototype.visualReadout.call(c, ...args);
+  c.car = () => OceanControlCentre.prototype.car.call(c);
+  const html = OceanControlCentre.prototype.security.call(c);
+  assert.doesNotMatch(html, /Locked|Closed|is-secure/);
+  assert.equal((html.match(/<strong>Unknown<\/strong>/g) || []).length, 6);
+  assert.equal((html.match(/data-symbol="unknown"/g) || []).length, 6);
+});
+test("visual climate has distinct HVAC symbols and preserves RHD cabin layout", () => {
+  const c = { cfg: { steering: "rhd" }, state: () => null, value: () => "—" };
+  c.visualReadout = (...args) =>
+    OceanControlCentre.prototype.visualReadout.call(c, ...args);
+  const html = OceanControlCentre.prototype.climate.call(c);
+  for (const icon of [
+    "fan",
+    "snowflake",
+    "frontDefrost",
+    "rearDefrost",
+    "recirculation",
+    "steering",
+    "temperature",
+  ])
+    assert.match(html, new RegExp('data-symbol="' + icon + '"'));
+  assert.ok(
+    html.indexOf('data-seat="SEAT_HEAT_PASSENGER"') <
+      html.indexOf('data-seat="SEAT_HEAT_DRIVER"'),
+  );
+  assert.doesNotMatch(html, /♨|◉/);
+});
+
+test("card order preserves requested order and fills missing cards once", () => {
+  assert.deepEqual(
+    Array.from(
+      sandbox.check.cardOrder(["location", "energy", "location", "bad"]),
+    ),
+    ["location", "energy", "security", "climate", "journeys", "diagnostics"],
+  );
+  assert.deepEqual(Array.from(sandbox.check.cardOrder(null)), [
+    "energy",
+    "security",
+    "climate",
+    "location",
+    "journeys",
+    "diagnostics",
+  ]);
+});
+test("summary icons preserve unknown state and charging navigates to energy", () => {
+  const html = OceanControlCentre.prototype.summaryStatuses.call({
+    state: () => null,
+    value: () => "—",
+  });
+  assert.equal((html.match(/data-symbol="unknown"/g) || []).length, 5);
+  assert.doesNotMatch(html, /is-secure|is-active|is-alert/);
+  assert.match(html, /data-nav="energy" data-control="nav-charging"/);
+});
+test("live ordering skips hidden Location and rejects boundary moves", () => {
+  const c = {
+    cfg: { show_location: false },
+    render() {
+      this.rendered = true;
+    },
+    shadowRoot: {
+      getElementById() {
+        return null;
+      },
+    },
+  };
+  c.visibleCardOrder = () =>
+    OceanControlCentre.prototype.visibleCardOrder.call(c);
+  OceanControlCentre.prototype.moveCard.call(c, "energy", -1);
+  assert.equal(c.localCardOrder, undefined);
+  OceanControlCentre.prototype.moveCard.call(c, "security", -1);
+  assert.deepEqual(Array.from(c.visibleCardOrder()), [
+    "security",
+    "energy",
+    "climate",
+    "journeys",
+    "diagnostics",
+  ]);
+  assert.equal(c.rendered, true);
+});
+
+test("lock feedback starts before service response and waits for new target telemetry", async () => {
+  const c = commandCard();
+  let raw = "off",
+    stamp = "old",
+    done;
+  const flashes = [];
+  c.state = () => ({ state: raw, last_updated: stamp });
+  c.twin = { flashLocks: (n) => flashes.push(n) };
+  for (const method of [
+    "clearLockRequest",
+    "beginLockRequest",
+    "syncLockRequest",
+  ])
+    c[method] = (...args) =>
+      OceanControlCentre.prototype[method].call(c, ...args);
+  c.render = () => c.syncLockRequest();
+  sandbox.window.confirm = () => true;
+  c._hass.callService = () => {
+    assert.deepEqual(flashes, [2]);
+    assert.equal(c.lockPending.expected, 1);
+    return new Promise((resolve) => (done = resolve));
+  };
+  const request = OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "doors_unlock",
+    "Unlock",
+    "press",
+  );
+  assert.equal(c.lockPending.expected, 1);
+  done();
+  await request;
+  assert.equal(
+    c.lockPending.expected,
+    1,
+    "Submission is not state confirmation",
+  );
+  stamp = "fresh-but-still-locked";
+  c.syncLockRequest();
+  assert.ok(c.lockPending);
+  raw = "on";
+  stamp = "confirmed";
+  c.syncLockRequest();
+  assert.equal(c.lockPending, null);
+  c.beginLockRequest("doors_lock");
+  assert.deepEqual(flashes, [2, 1]);
+  const timer = scheduled.at(-1);
+  assert.equal(timer.delay, 60000);
+  timer.fn();
+  assert.equal(c.lockPending, null);
+  assert.match(c.notice, /60 seconds/);
+  assert.equal(raw, "on", "Timeout does not invent a locked state");
+});
+test("failed and cancelled lock requests do not leave pending indicators", async () => {
+  const c = commandCard();
+  c.state = () => ({ state: "off", last_updated: "old" });
+  const flashes = [];
+  c.twin = { flashLocks: (n) => flashes.push(n) };
+  for (const method of [
+    "clearLockRequest",
+    "beginLockRequest",
+    "syncLockRequest",
+  ])
+    c[method] = (...args) =>
+      OceanControlCentre.prototype[method].call(c, ...args);
+  sandbox.window.confirm = () => false;
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "doors_unlock",
+    "Unlock",
+    "press",
+  );
+  assert.equal(flashes.length, 0);
+  sandbox.window.confirm = () => true;
+  c._hass.callService = async () => {
+    throw Error("test");
+  };
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "doors_unlock",
+    "Unlock",
+    "press",
+  );
+  assert.deepEqual(flashes, [2]);
+  assert.equal(c.lockPending, null);
+  assert.match(c.notice, /Command failed/);
+});
+
+test("boot requests wait for fresh target state, time out and handle unknown starts", () => {
+  let raw = "off",
+    stamp = "old";
+  const c = {
+    cfg: {},
+    state: () => ({ state: raw, last_updated: stamp }),
+    render() {},
+  };
+  for (const method of [
+    "clearBootRequest",
+    "beginBootRequest",
+    "syncBootRequest",
+  ])
+    c[method] = (...args) =>
+      OceanControlCentre.prototype[method].call(c, ...args);
+  c.beginBootRequest("trunk_activate");
+  assert.equal(c.bootPending.expected, 1);
+  stamp = "fresh-but-closed";
+  c.syncBootRequest();
+  assert.ok(c.bootPending);
+  raw = "on";
+  stamp = "opened";
+  c.syncBootRequest();
+  assert.equal(c.bootPending, null);
+  c.beginBootRequest("trunk_activate");
+  assert.equal(c.bootPending.expected, 0);
+  const timer = scheduled.at(-1);
+  assert.equal(timer.delay, 60000);
+  timer.fn();
+  assert.equal(c.bootPending, null);
+  assert.match(c.notice, /60 seconds/);
+  assert.equal(raw, "on");
+  raw = "unknown";
+  stamp = "unknown";
+  c.beginBootRequest("trunk_activate");
+  assert.equal(c.bootPending.expected, null);
+  c.syncBootRequest();
+  assert.ok(c.bootPending);
+  raw = "off";
+  stamp = "known";
+  c.syncBootRequest();
+  assert.equal(c.bootPending, null);
+});
+test("boot terminology follows the configured English variant", () => {
+  assert.equal(sandbox.check.bootTerm("en-US"), "Trunk");
+  assert.equal(sandbox.check.bootTerm("en"), "Trunk");
+  assert.equal(sandbox.check.bootTerm("en-GB"), "Boot");
+  assert.equal(sandbox.check.bootTerm("en-AU"), "Boot");
+});
+
+test("presence summary uses tracker home/away/unknown state and navigates to Location", () => {
+  for (const [state, label] of [
+    ["home", "Home"],
+    ["not_home", "Away"],
+    ["Work", "Away"],
+    ["unknown", "Unknown"],
+    ["unavailable", "Unknown"],
+  ]) {
+    const c = {
+      state: (key) => (key === "device_location" ? { state } : null),
+      value: () => "—",
+    };
+    const html = OceanControlCentre.prototype.summaryStatuses.call(c);
+    assert.match(
+      html,
+      new RegExp(
+        'data-nav="location" data-control="nav-location"[^>]*aria-label="View vehicle location"[^>]*title="' +
+          label +
+          '"',
+      ),
+    );
+  }
+});
+
+test("climate summary shows reported On/Off and links to Climate", () => {
+  for (const [state, label] of [
+    ["on", "On"],
+    ["off", "Off"],
+    ["unavailable", "Unknown"],
+  ]) {
+    const c = {
+      state: (key) => (key === "CLIMATE_ON" ? { state } : null),
+      value: () => "—",
+    };
+    const html = OceanControlCentre.prototype.summaryStatuses.call(c);
+    assert.match(
+      html,
+      new RegExp(
+        'data-nav="climate" data-control="nav-climate"[^>]*title="Climate ' +
+          label +
+          '"',
+      ),
+    );
+  }
+});
