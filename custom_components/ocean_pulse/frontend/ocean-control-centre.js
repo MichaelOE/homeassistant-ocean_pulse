@@ -1195,8 +1195,9 @@ class OceanControlCentre extends HTMLElement {
     };
     const steering = flagValue(this.state("STEERING_WHEEL_HEAT"));
     const heat =
-      seat("driver", "Driver seat") +
-      seat("passenger", "Passenger seat") +
+      (this.cfg.steering === "lhd"
+        ? seat("driver", "Driver seat") + seat("passenger", "Passenger seat")
+        : seat("passenger", "Passenger seat") + seat("driver", "Driver seat")) +
       button(
         "steering_wheel_heat",
         steering === 1

@@ -477,7 +477,7 @@ try {
     await card
       .getByRole("button", { name: "Move Location card down", exact: true })
       .click();
-    // Layout follows driving position.
+    // Seat controls and climate indicators follow driving position.
     for (const steering of ["lhd", "rhd"]) {
       await page.evaluate((steering) => {
         const c = document.querySelector("#card");
@@ -491,6 +491,27 @@ try {
           .getAttribute("data-seat"),
         steering === "lhd" ? "SEAT_HEAT_DRIVER" : "SEAT_HEAT_PASSENGER",
       );
+      assert.equal(
+        await card
+          .locator(".quick-controls .seat-toggle")
+          .first()
+          .getAttribute("data-control"),
+        steering === "lhd" ? "driver-seat" : "passenger-seat",
+      );
+      const seatPositions = await card
+        .locator(".quick-controls .seat-toggle")
+        .evaluateAll((els) =>
+          els.map((el) => ({
+            x: el.getBoundingClientRect().x,
+            y: el.getBoundingClientRect().y,
+          })),
+        );
+      assert.equal(
+        seatPositions[0].y,
+        seatPositions[1].y,
+        "Seat controls stay paired on one row",
+      );
+      assert.ok(seatPositions[0].x < seatPositions[1].x);
     }
     await page
       .getByRole("button", { name: "Demo settings", exact: true })

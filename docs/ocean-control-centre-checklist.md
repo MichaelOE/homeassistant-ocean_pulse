@@ -125,3 +125,7 @@ Final screenshot QA refinement: corrected heated-seat icon colour specificity so
 - Focused phone/tablet/desktop header checks verify no horizontal overflow, cog adjacency, centred pill content and hidden banner. Final b6 CI and publication pending.
 
 - Added a Home/Away/Unknown summary icon from the existing device tracker state, linking to the Location section. Named zones outside Home count as Away; unavailable tracker states remain Unknown. Jumping to a hidden Location section reveals it without enabling external map tiles automatically.
+
+## RHD/LHD seat control placement
+
+- Top seat controls now follow the same RHD/LHD ordering as climate indicators. On phones, the seat controls are explicitly paired on one row, with boot/steering occupying the preceding row. Browser checks cover both driving positions at all three viewport widths. Final b7 verification and publication pending.
