@@ -1,0 +1,20 @@
+{
+  "domain": "ocean_control_centre",
+  "name": "Ocean Control Centre",
+  "after_dependencies": [
+    "ocean_pulse"
+  ],
+  "codeowners": [
+    "@jdebardi"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
+  "documentation": "https://github.com/jdebardi/homeassistant-ocean_pulse/tree/test/ocean-control-centre-isolated",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/jdebardi/homeassistant-ocean_pulse/issues",
+  "requirements": [],
+  "version": "1.2.6b8"
+}

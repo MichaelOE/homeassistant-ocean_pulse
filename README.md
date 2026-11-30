@@ -1,62 +1,61 @@
-# Ocean Pulse – Fisker Ocean custom integration for Home Assistant
+# Ocean Control Centre
 
-[![BuyMeCoffee][buymecoffeebadge]][michaeloe-buymecoffee]
+A separate Home Assistant dashboard integration for an **existing Ocean Pulse installation**. Install this alongside Ocean Pulse: it does not replace `custom_components/ocean_pulse`, create another vehicle pairing, redeem pairing codes, store cloud credentials or start another polling loop.
 
-> Formerly **My Fisker**  
-> Home Assistant integration for **Fisker Ocean** vehicles using the **Ocean Pulse** aftermarket device.
+The dashboard reads the states already exposed by Ocean Pulse. Optional remote actions use its existing HA buttons/switches and require confirmation. Controls are disabled by default.
 
-## Target
+## Fresh install through Marketplace
 
-The project provides sensor data and controls for **Fisker Ocean** vehicles through the **Ocean Pulse** device for use in Home Assistant.
+1. Leave your existing Ocean Pulse integration installed and paired.
+2. In **Settings → Marketplace → Add from link**, add `https://github.com/jdebardi/homeassistant-ocean_pulse`.
+3. In your fork’s existing Marketplace entry, use **Menu → Include pre-releases**, then **Menu → Install another version → Version** and select `v1.2.6b8`. This tag comes from the temporary `test/ocean-control-centre-isolated` branch and changes only the test package’s domain. The original main and feature branches are unchanged. The selected package is named Ocean Control Centre; stop if the dialog still reports an `ocean_pulse` ownership conflict.
+4. Install and restart Home Assistant.
+5. In **Settings → Devices & services → Add integration**, choose **Ocean Control Centre** and confirm. This setup asks for no pairing code, VIN or cloud account.
+6. In storage-managed dashboards, the module resource `/ocean_control_centre/ocean-control-centre.js` is registered automatically. Refresh the browser, add the **Ocean Control Centre** card and select your existing vehicle. Disable demo mode and initially leave remote commands disabled.
 
-## Method
-The integration polls the cloud service at regular intervals for updated values.
+For HACS, add this repository as an **Integration** custom repository. The only integration folder is `custom_components/ocean_control_centre`. Its domain differs from Ocean Pulse, so Marketplace ownership does not collide.
+
+YAML-managed resources require a manual entry:
+
+```yaml
+lovelace:
+  resources:
+    - url: /ocean_control_centre/ocean-control-centre.js
+      type: module
+```
+
+Keep your existing entries. Do not also load a previous `/local/ocean-control-centre/…` or `/ocean_pulse_frontend/…` copy of this card.
+
+The fallback manual card configuration is:
+
+```yaml
+type: custom:ocean-control-centre
+demo: false
+remote_controls: false
+enable_3d: true
+```
 
 ## Features
-- **Sensors** – all values exposed by the cloud API are available as sensors in Home Assistant
-- **Device tracker** – the vehicle location is exposed as a `device_tracker`
-- **Controls** – buttons for sending commands to the vehicle (see below)
 
-### Sensors
+Locally bundled 3D model and renderer; compact battery/status shortcuts; visual Security and Climate; recorded energy graphs; native HA map; configurable card order; RHD/LHD seat placement; supported confirmed vehicle actions with pending feedback; and HA English Boot/Trunk terminology. Paint, wheels and appearance are editable in the card editor.
 
-<img width="407" height="2005" alt="billede" src="https://github.com/user-attachments/assets/8f5a139c-fca7-48b6-aed6-e25a328edf83" />
+Vehicle pairing and telemetry remain owned by the existing Ocean Pulse integration. This package has no backend API client and requires no new car authentication.
 
-### Controls
-The following buttons are available. More controls may be added in the future.
+## Removal
 
-| Button | Action |
-|---|---|
-| Lock Doors | Locks the doors |
-| Unlock Doors | Unlocks the doors |
-| Trunk | Operates the trunk |
-| Cabin climate (15 min) | Turns on cabin climate for 15 minutes |
-| Cabin climate off | Turns off cabin climate |
+Remove the Ocean Control Centre card and its module resource, remove its independent HA config entry, then uninstall **Ocean Control Centre** from Marketplace. Leave **Ocean Pulse** installed. The separate package has no vehicle pairing to delete and does not implement any removal operation against Ocean Pulse.
 
-## Installation
+## Preview and development
 
-### Home Assistant Marketplace
-The integration is **waiting for approval** to be listed in the Marketplace. Until it is approved, add it from a link:
+`frontend/demo.html` uses synthetic data only. `demo.html?ha=1` provides the HA-style layout preview. No real vehicle connection exists in either standalone preview.
 
-1. Go to **Settings → Marketplace**
-2. Select **Add from link** in the upper-right corner
-3. Enter `MichaelOE/homeassistant-ocean_pulse` (or the full URL `https://github.com/MichaelOE/homeassistant-ocean_pulse`) as the GitHub link
-4. Find **Ocean Pulse** in the Marketplace and click **Download**
-5. Restart Home Assistant
+```sh
+npm ci
+npm test
+python3 -m unittest discover -s tests -p 'test_*.py'
+python3 -m http.server 8766 --bind 127.0.0.1 --directory custom_components/ocean_control_centre/frontend
+# A second terminal, after installing Playwright Chromium:
+npm run test:browser
+```
 
-Once approved, you will be able to find **Ocean Pulse** directly in the Marketplace without adding it from a link.
-
-## Setup
-After installing and restarting, go to **Settings → Devices & services → Add integration** and search for **Ocean Pulse**.
-
-- **Pairing code** – in the Pulse dashboard on 'https://www.oceanlinkpulse.com', go to **Pair a phone** and click **Create pairing code**. Enter 6 digit code to connect to the cloud
-- **Alias** – prefix used on all entity names created by the integration
-- **Vehicle VIN** – the VIN of your vehicle
-
-## Known issues
-- None at the moment. Please [open an issue](https://github.com/MichaelOE/homeassistant-ocean_pulse/issues) if you find one.
-
-## Ocean Control Centre (optional development feature)
-
-The `feature/ocean-control-centre` branch includes a responsive 3D vehicle dashboard with a graphical editor, locally bundled model and renderer, energy history, climate cabin, location map and supported confirmed remote commands. A standalone synthetic preview can be evaluated without changing Home Assistant. See [installation, removal and acceptance](docs/ocean-control-centre-testing.md) and the [development checklist](docs/ocean-control-centre-checklist.md). Product approval and local HA acceptance are still required before a production merge.
-
-For testing this fork through HACS, see [selecting the full-package prerelease](docs/hacs-fork-installation.md), including the fix when HACS only offers the old main commit.
+A reproducible local renderer/model build is in `scripts/build-ocean-frontend.sh`. Model, Three.js and ISO-symbol sources/licences are bundled under `frontend/`; preserve all notices. See [NOTICE](NOTICE), [LICENSE](LICENSE) and [asset notices](custom_components/ocean_control_centre/frontend/ASSET-NOTICES.md).

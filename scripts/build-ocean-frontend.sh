@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-frontend=custom_components/ocean_pulse/frontend
+frontend=custom_components/ocean_control_centre/frontend
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 npm ci --no-audit --no-fund

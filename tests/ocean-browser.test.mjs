@@ -56,11 +56,11 @@ try {
     page.on("request", (r) => {
       if (
         /^https?:/.test(r.url()) &&
-        !r.url().startsWith("http://127.0.0.1:8765/")
+        !r.url().startsWith("http://127.0.0.1:8766/")
       )
         external.push(r.url());
     });
-    await page.goto("http://127.0.0.1:8765/demo.html");
+    await page.goto("http://127.0.0.1:8766/demo.html");
     const card = page.locator("ocean-control-centre");
     await card.getByText("72 %", { exact: true }).first().waitFor();
     await page.waitForFunction(
@@ -539,7 +539,7 @@ try {
   const haPreview = await browser.newPage({
     viewport: { width: 1280, height: 900 },
   });
-  await haPreview.goto("http://127.0.0.1:8765/demo.html?ha=1");
+  await haPreview.goto("http://127.0.0.1:8766/demo.html?ha=1");
   assert.equal(await haPreview.locator(".preview-toolbar").isVisible(), false);
   assert.equal(
     await haPreview.locator("#demo-tools").getAttribute("slot"),
@@ -611,7 +611,7 @@ try {
   const live = await browser.newPage({
     viewport: { width: 1280, height: 900 },
   });
-  await live.goto("http://127.0.0.1:8765/demo.html");
+  await live.goto("http://127.0.0.1:8766/demo.html");
   await live.evaluate(async () => {
     const c = document.querySelector("#card");
     c.setConfig({ enable_3d: false, remote_controls: true });
@@ -785,7 +785,7 @@ try {
   // Asset load failure must remain usable.
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.route("**/ocean-renderer.js", (r) => r.abort());
-  await page.goto("http://127.0.0.1:8765/demo.html");
+  await page.goto("http://127.0.0.1:8766/demo.html");
   await page
     .locator("ocean-control-centre")
     .getByText("3D assets unavailable · showing schematic")

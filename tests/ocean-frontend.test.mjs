@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 const path = new URL(
-  "../custom_components/ocean_pulse/frontend/ocean-control-centre.js",
+  "../custom_components/ocean_control_centre/frontend/ocean-control-centre.js",
   import.meta.url,
 );
 const source = readFileSync(path, "utf8")

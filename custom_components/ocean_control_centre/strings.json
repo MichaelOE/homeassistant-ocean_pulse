@@ -1,0 +1,15 @@
+{
+  "title": "Ocean Control Centre",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Ocean Control Centre",
+        "description": "Add the dashboard for your existing Ocean Pulse vehicle entities. Your existing Ocean Pulse installation and vehicle pairing are kept unchanged. No new pairing or cloud login is required. After setup, add the Ocean Control Centre card to a dashboard.",
+        "data": {}
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Ocean Control Centre is already set up."
+    }
+  }
+}

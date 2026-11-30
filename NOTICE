@@ -1,0 +1,2 @@
+Ocean Control Centre frontend and resource registration are derived from development work in jdebardi/homeassistant-ocean_pulse, based on MichaelOE/homeassistant-ocean_pulse (Apache-2.0). The independent integration wrapper is new and contains no Ocean Pulse backend, credentials or pairing code.
+Model, Three.js and symbol attribution/licences are preserved in the bundled frontend/ASSET-NOTICES.md and associated licence files.

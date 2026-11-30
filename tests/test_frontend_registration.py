@@ -11,8 +11,8 @@ for name in ("homeassistant", "homeassistant.components", "homeassistant.compone
 sys.modules["homeassistant.core"].HomeAssistant = object
 sys.modules["homeassistant.components.http"].StaticPathConfig = lambda *args: args
 sys.modules["homeassistant.helpers.start"].async_at_started = lambda hass, cb: hass.callbacks.append(cb)
-sys.modules["ocean_test.const"] = types.SimpleNamespace(DOMAIN="ocean_pulse")
-spec = importlib.util.spec_from_file_location("ocean_test.frontend_registration", Path(__file__).parents[1] / "custom_components/ocean_pulse/frontend_registration.py")
+sys.modules["ocean_test.const"] = types.SimpleNamespace(DOMAIN="ocean_control_centre")
+spec = importlib.util.spec_from_file_location("ocean_test.frontend_registration", Path(__file__).parents[1] / "custom_components/ocean_control_centre/frontend_registration.py")
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 

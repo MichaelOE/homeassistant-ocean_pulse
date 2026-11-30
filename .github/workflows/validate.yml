@@ -1,28 +1,68 @@
-name: Validate
-
+name: Validate and package independent dashboard
 on:
   push:
   pull_request:
-  schedule:
-    - cron: "0 0 * * *"
   workflow_dispatch:
-
-permissions: {}
-
+permissions:
+  contents: read
 jobs:
   validate-hacs:
-    runs-on: "ubuntu-latest"
+    runs-on: ubuntu-24.04
     steps:
-      - name: HACS validation
-        uses: "hacs/action@main"
+      - uses: hacs/action@main
         with:
-          category: "integration"
-
+          category: integration
   validate-hassfest:
-    runs-on: "ubuntu-latest"
-    permissions:
-      contents: read
+    runs-on: ubuntu-24.04
     steps:
-      - uses: "actions/checkout@v4"
-      - name: Hassfest validation
-        uses: "home-assistant/actions/hassfest@master"
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+  test-and-package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash scripts/build-ocean-frontend.sh
+      - run: node --test tests/ocean-frontend.test.mjs
+      - run: python3 -m unittest discover -s tests -p 'test_*.py'
+      - run: python3 -m compileall -q custom_components/ocean_control_centre
+      - name: Browser checks
+        run: |
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory custom_components/ocean_control_centre/frontend > /tmp/ocean-dashboard-http.log 2>&1 &
+          node tests/ocean-browser.test.mjs
+      - run: python3 scripts/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ocean-control-centre-independent
+          path: dist/*
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-screenshots
+          path: test-results/
+  publish-test-release:
+    needs: [validate-hacs, validate-hassfest, test-and-package]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/test/ocean-control-centre-isolated' && contains(github.event.head_commit.message, '[prerelease]')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ocean-control-centre-independent
+          path: dist
+      - name: Publish isolated b8 test package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("custom_components/ocean_control_centre/manifest.json"))["version"])')
+          test "$version" = '1.2.6b8'
+          test ! -d custom_components/ocean_pulse
+          gh release create "v$version" --target "$GITHUB_SHA" \
+            --title "Ocean Control Centre v$version — separate test install" \
+            --prerelease --latest=false --notes-file README.md \
+            dist/ocean-control-centre.zip dist/SHA256SUMS

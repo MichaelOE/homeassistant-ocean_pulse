@@ -9,7 +9,7 @@ from homeassistant.helpers.start import async_at_started
 
 from .const import DOMAIN
 
-FRONTEND_URL = "/ocean_pulse_frontend"
+FRONTEND_URL = "/ocean_control_centre"
 RESOURCE_URL = f"{FRONTEND_URL}/ocean-control-centre.js"
 _REGISTERED = f"{DOMAIN}_frontend_registered"
 _LOCK = f"{DOMAIN}_frontend_lock"
