@@ -24,8 +24,8 @@ Branch: `feature/ocean-control-centre`. Product approval precedes installation o
 
 ## Delivery verification
 
-- [ ] Verify Actions for the final implementation commit (development package and HACS/Hassfest jobs).
-- [ ] Copy final successful package/screenshot artifacts to the user-facing outputs and record run IDs in the delivery message.
+- [x] Verified development build [46337283286](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46337283286) on implementation 68acbea; unit tests, browser checks and both packages passed. HACS/Hassfest [46337283295](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46337283295) passed. Tested runtime assets committed by Actions as a34cca1.
+- [x] Downloaded the successful CI package and screenshot artifacts, verified their SHA-256 digests and ZIP integrity, extracted the exact CI packages to outputs and visually inspected desktop/tablet/mobile screenshots. Interactive preview opened locally for product approval.
 
 ## Product-owner and installation gates
 
@@ -49,3 +49,7 @@ Native storage resource APIs differ by HA release. Registration is optional and 
 The 3D adapter offers model contract inputs beyond those exposed by OceanPulse. Production only maps doors, boot, handles, paint and wheels. Lamps, wheel motion, roof and solar remain at their model/default presentation until real supported signals exist; no actuator controls are invented.
 
 No real VINs, telemetry, credentials or locations are included in fixtures. The demo's numeric data, 0/0 map test position and fake device identities are synthetic. No real vehicle commands have been sent.
+
+Additional local checks passed for all fourteen paint presets through the graphical editor, F7 wheel selection, reduced-motion animation, renderer disposal/reconnect and actual WebGL context loss with schematic fallback. These checks supplement the committed browser suite.
+
+The first new build (46337179818) failed because Playwright 1.58.2 does not support the new ubuntu-latest (26.04) dependency installation. Pinning the development job to supported Ubuntu 24.04 resolved it. No application test failed in that run.
