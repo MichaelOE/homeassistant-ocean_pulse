@@ -52,12 +52,12 @@ class RegistrationTests(unittest.IsolatedAsyncioTestCase):
         await module.async_register_resource(types.SimpleNamespace(data={"lovelace": {"resources": resources}}))
         resources.async_create_item.assert_not_called()
 
-    async def test_registration_is_once_and_deferred(self):
+    async def test_static_registration_is_once(self):
         hass = types.SimpleNamespace(data={}, callbacks=[], http=types.SimpleNamespace(async_register_static_paths=AsyncMock()))
         await module.async_register_frontend(hass)
         await module.async_register_frontend(hass)
         hass.http.async_register_static_paths.assert_awaited_once()
-        self.assertEqual(hass.callbacks, [module.async_register_resource])
+        self.assertEqual(hass.callbacks, [])
 
 if __name__ == "__main__":
     unittest.main()

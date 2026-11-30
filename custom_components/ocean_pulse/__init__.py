@@ -91,9 +91,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     try:
-        from .frontend_registration import async_register_frontend
+        from .frontend_setup import async_setup_frontend
 
-        await async_register_frontend(hass)
+        await async_setup_frontend(hass, entry)
     except Exception:
         _LOGGER.warning("Optional Ocean Control Centre frontend registration failed", exc_info=True)
 
@@ -104,6 +104,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         hass.data[DOMAIN].pop(entry.entry_id)
+        try:
+            from .frontend_setup import async_unload_frontend
+
+            await async_unload_frontend(hass, entry)
+        except Exception:
+            _LOGGER.warning("Optional Ocean Control Centre unload failed", exc_info=True)
 
     return unload_ok
 

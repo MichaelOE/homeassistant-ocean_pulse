@@ -12,7 +12,7 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1050 },
   });
-  await page.goto("http://127.0.0.1:8765/demo.html");
+  await page.goto("http://127.0.0.1:8766/demo.html");
   await page.waitForFunction(
     () => document.querySelector("#card")?.twin?.topSnapshot,
   );

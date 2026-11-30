@@ -56,11 +56,11 @@ try {
     page.on("request", (r) => {
       if (
         /^https?:/.test(r.url()) &&
-        !r.url().startsWith("http://127.0.0.1:8765/")
+        !r.url().startsWith("http://127.0.0.1:8766/")
       )
         external.push(r.url());
     });
-    await page.goto("http://127.0.0.1:8765/demo.html");
+    await page.goto("http://127.0.0.1:8766/demo.html");
     const card = page.locator("ocean-control-centre");
     await card.getByText("72 %", { exact: true }).first().waitFor();
     await page.waitForFunction(
@@ -118,6 +118,29 @@ try {
       "No horizontal page overflow",
     );
     assert.equal(await card.locator(".chart svg").count(), 4);
+    assert.equal(await card.locator(".chart-axis").count(), 12);
+    assert.equal(await card.locator(".chart-legend").count(), 4);
+    const boxes = await card.locator(".grid > .section").evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y, bottom: r.bottom };
+      }),
+    );
+    if (viewport.width > 680) {
+      const columns = [...new Set(boxes.map((r) => Math.round(r.x)))];
+      assert.equal(columns.length, 2);
+      for (const x of columns) {
+        const stack = boxes
+          .filter((r) => Math.round(r.x) === x)
+          .sort((a, b) => a.y - b.y);
+        for (let i = 1; i < stack.length; i++)
+          assert.ok(
+            stack[i].y - stack[i - 1].bottom >= 15 &&
+              stack[i].y - stack[i - 1].bottom <= 18,
+            "Each column stacks cards without row-height gaps",
+          );
+      }
+    } else assert.equal(new Set(boxes.map((r) => Math.round(r.x))).size, 1);
     assert.deepEqual(
       await card
         .locator(".grid > .section")
@@ -539,7 +562,7 @@ try {
   const haPreview = await browser.newPage({
     viewport: { width: 1280, height: 900 },
   });
-  await haPreview.goto("http://127.0.0.1:8765/demo.html?ha=1");
+  await haPreview.goto("http://127.0.0.1:8766/demo.html?ha=1");
   assert.equal(await haPreview.locator(".preview-toolbar").isVisible(), false);
   assert.equal(
     await haPreview.locator("#demo-tools").getAttribute("slot"),
@@ -611,7 +634,7 @@ try {
   const live = await browser.newPage({
     viewport: { width: 1280, height: 900 },
   });
-  await live.goto("http://127.0.0.1:8765/demo.html");
+  await live.goto("http://127.0.0.1:8766/demo.html");
   await live.evaluate(async () => {
     const c = document.querySelector("#card");
     c.setConfig({ enable_3d: false, remote_controls: true });
@@ -658,10 +681,27 @@ try {
         last_captured: "2020-01-01T00:00:00Z",
       },
     };
+    window.mapMounts = 0;
+    window.mapUnmounts = 0;
+    customElements.define(
+      "ocean-test-map",
+      class extends HTMLElement {
+        connectedCallback() {
+          window.mapMounts++;
+        }
+        disconnectedCallback() {
+          window.mapUnmounts++;
+        }
+      },
+    );
     window.loadCardHelpers = async () => ({
       createCardElement: (cfg) => {
         window.mapConfigs.push(cfg);
-        const el = document.createElement("div");
+        const el = document.createElement("ocean-test-map");
+        el.style.cssText = "display:block;height:240px";
+        el.addEventListener("pointerdown", () => {
+          el.dataset.camera = "panned-and-zoomed";
+        });
         el.textContent = "Synthetic native map";
         return el;
       },
@@ -709,8 +749,105 @@ try {
   await card.getByRole("button", { name: "Show vehicle map" }).click();
   await card.getByText("Synthetic native map", { exact: true }).waitFor();
   assert.deepEqual(await live.evaluate(() => window.mapConfigs[0].entities), [
-    "device_tracker.renamed_device_location_a",
+    {
+      entity: "device_tracker.renamed_device_location_a",
+      name: "🚗 Synthetic Ocean A",
+      label_mode: "name",
+    },
   ]);
+  // A card rebuild (the same path used on dashboard refresh) remembers map opt-in.
+  await live.evaluate(async () => {
+    const c = document.querySelector("#card");
+    c.setConfig({ enable_3d: false, device_id: "a" });
+    c.hass = window.mockHass;
+    await c.discover();
+  });
+  await card.getByText("Synthetic native map", { exact: true }).waitFor();
+  assert.equal(
+    await card.getByRole("button", { name: "Show vehicle map" }).count(),
+    0,
+  );
+  // The live cog delegates to HA's editor at the correct nested card path.
+  await live.evaluate(() => {
+    const c = document.querySelector("#card");
+    const view = document.createElement("hui-view");
+    view.index = 0;
+    const wrapper = document.createElement("hui-card");
+    wrapper.config = c.rawConfig;
+    view.lovelace = {
+      mode: "storage",
+      config: { views: [{ cards: [wrapper.config] }] },
+    };
+    c._hass.user = { is_admin: true };
+    c.parentNode.insertBefore(view, c);
+    view.append(wrapper);
+    wrapper.append(c);
+    view.addEventListener("ll-edit-card", (e) => {
+      window.editPath = e.detail.path;
+    });
+    c.hass = window.mockHass;
+  });
+  await card
+    .getByRole("button", { name: "Card settings", exact: true })
+    .click();
+  assert.deepEqual(await live.evaluate(() => window.editPath), [
+    "views",
+    0,
+    "cards",
+    0,
+  ]);
+  // HA updates and history/control redraws must not unmount an active map
+  // or collapse the document and reset the scroll position.
+  await card.getByText("Synthetic native map", { exact: true }).click();
+  const beforeMap = await live.evaluate(() => ({
+    y: scrollY,
+    mounts: window.mapMounts,
+    unmounts: window.mapUnmounts,
+  }));
+  assert.ok(
+    beforeMap.y > 100,
+    "Regression starts with the page scrolled down to the map",
+  );
+  await live.evaluate(async () => {
+    const c = document.querySelector("#card");
+    const root = c.shadowRoot.querySelector("ha-card");
+    const map = c.mapCard;
+    for (let i = 0; i < 6; i++) {
+      window.mockHass.states["sensor.renamed_soc_a"] = {
+        ...window.mockHass.states["sensor.renamed_soc_a"],
+        state: String(73 + i),
+      };
+      c.hass = { ...window.mockHass };
+      c.render();
+      await new Promise(requestAnimationFrame);
+    }
+    window.sameMap =
+      c.mapCard === map && c.shadowRoot.querySelector("ha-card") === root;
+  });
+  const afterMap = await live.evaluate(() => ({
+    y: scrollY,
+    mounts: window.mapMounts,
+    unmounts: window.mapUnmounts,
+    camera: document.querySelector("#card").mapCard.dataset.camera,
+    same: window.sameMap,
+  }));
+  assert.equal(
+    afterMap.mounts,
+    beforeMap.mounts,
+    "No map reconnects during repeated HA updates",
+  );
+  assert.equal(
+    afterMap.unmounts,
+    beforeMap.unmounts,
+    "No map disconnects during repeated HA updates",
+  );
+  assert.equal(afterMap.same, true);
+  assert.equal(afterMap.camera, "panned-and-zoomed");
+  assert.ok(
+    Math.abs(afterMap.y - beforeMap.y) <= 2,
+    "Scroll position survives repeated telemetry updates",
+  );
+  assert.equal(await card.locator(".soc").textContent(), "78");
   live.once("dialog", (d) => d.dismiss());
   await card.getByRole("button", { name: "Unlock", exact: true }).click();
   assert.equal(await live.evaluate(() => window.serviceCalls.length), 0);
@@ -785,7 +922,7 @@ try {
   // Asset load failure must remain usable.
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.route("**/ocean-renderer.js", (r) => r.abort());
-  await page.goto("http://127.0.0.1:8765/demo.html");
+  await page.goto("http://127.0.0.1:8766/demo.html");
   await page
     .locator("ocean-control-centre")
     .getByText("3D assets unavailable · showing schematic")

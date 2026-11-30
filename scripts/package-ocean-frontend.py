@@ -18,7 +18,9 @@ for name, base, prefix in (("ocean-control-centre-integration.zip", component, "
         for path in sorted(base.rglob("*")):
             if path.is_file() and "__pycache__" not in path.parts and path.suffix not in (".pyc", ".pyo"):
                 archive.write(path, str(Path(prefix) / path.relative_to(base)))
-        for doc in ("ocean-control-centre-testing.md", "ocean-control-centre-checklist.md"):
-            archive.write(root / "docs" / doc, doc)
+        for name in ("README.md", "AGENTS.md", "LICENSE", "NOTICE"):
+            archive.write(root / name, name)
+        for doc in ("ocean-control-centre-testing.md", "ocean-control-centre.md", "releasing.md", "ocean-control-centre-checklist.md"):
+            archive.write(root / "docs" / doc, "docs/" + doc)
 (out / "SHA256SUMS").write_text("".join(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n" for path in sorted(out.glob("*.zip"))))
 print("Packaged standalone preview and integration in dist/")
