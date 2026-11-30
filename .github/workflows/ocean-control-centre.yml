@@ -56,3 +56,18 @@ jobs:
             git commit -m 'Bundle tested Ocean Control Centre runtime assets'
             git push origin HEAD:feature/ocean-control-centre
           fi
+      - name: Publish explicitly requested fork prerelease
+        if: github.event_name == 'push' && github.repository == 'jdebardi/homeassistant-ocean_pulse' && contains(github.event.head_commit.message, '[prerelease]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python -c 'import json; print(json.load(open("custom_components/ocean_pulse/manifest.json"))["version"])')
+          test "$version" = "1.2.6b1"
+          gh release create "v$version" \
+            --target "$(git rev-parse HEAD)" \
+            --title "Ocean Control Centre v$version — test prerelease" \
+            --prerelease --latest=false \
+            --notes-file docs/ocean-control-centre-prerelease.md \
+            dist/ocean-control-centre-integration.zip \
+            dist/ocean-control-centre-standalone.zip \
+            dist/SHA256SUMS
