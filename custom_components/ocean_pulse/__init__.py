@@ -90,6 +90,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
+    try:
+        from .frontend_registration import async_register_frontend
+
+        await async_register_frontend(hass)
+    except Exception:
+        _LOGGER.warning("Optional Ocean Control Centre frontend registration failed", exc_info=True)
+
     return True
 
 
