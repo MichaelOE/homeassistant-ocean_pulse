@@ -20,6 +20,19 @@ jobs:
           python -m compileall -q custom_components/ocean_pulse
       - name: Build local 3D assets
         run: bash scripts/build-ocean-frontend.sh
+      - name: Browser smoke tests
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+          python -m http.server 8765 --bind 127.0.0.1 --directory custom_components/ocean_pulse/frontend > /tmp/ocean-http.log 2>&1 &
+          node tests/ocean-browser.test.mjs
+      - name: Upload browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocean-browser-screenshots
+          path: test-results/
+          if-no-files-found: ignore
       - name: Upload standalone card and integration
         uses: actions/upload-artifact@v4
         with:
