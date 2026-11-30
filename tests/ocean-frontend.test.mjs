@@ -356,3 +356,46 @@ test("unknown quick-control state does not guess lock or climate status", () => 
   assert.match(html, /State unknown/);
   assert.doesNotMatch(html, /class="lit"/);
 });
+
+test("boot action follows confirmed telemetry and demo activation toggles both ways", async () => {
+  const c = {
+    cfg: {
+      demo: true,
+      remote_controls: true,
+      demo_states: { TRUNK_OPEN: ["off"] },
+    },
+    state: (k) => ({ state: c.cfg.demo_states[k]?.[0] || "off" }),
+    value: () => "Off",
+    controlAvailable: () => true,
+    render() {},
+  };
+  assert.match(
+    OceanControlCentre.prototype.quickControls.call(c),
+    /data-label="Open boot"/,
+  );
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "trunk_activate",
+    "Open boot",
+    "press",
+  );
+  assert.equal(c.cfg.demo_states.TRUNK_OPEN[0], "on");
+  assert.match(
+    OceanControlCentre.prototype.quickControls.call(c),
+    /data-label="Close boot"/,
+  );
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "trunk_activate",
+    "Close boot",
+    "press",
+  );
+  assert.equal(c.cfg.demo_states.TRUNK_OPEN[0], "off");
+  c.state = () => null;
+  assert.match(
+    OceanControlCentre.prototype.quickControls.call(c),
+    /data-label="Activate boot"/,
+  );
+});

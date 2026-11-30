@@ -61,4 +61,9 @@ The first new build (46337179818) failed because Playwright 1.58.2 does not supp
 - Seat heating displays three reported intensity bars. Existing integration buttons support Medium/Off only; no new vehicle commands or low/high setpoints were invented.
 - Focus is retained across dynamic action changes; HA telemetry updates the controls while a button has focus.
 - Added tests for action polarity, unknown state, front seat and steering toggles, mobile first-viewport accessibility and live telemetry refresh.
-- Verification for this iteration: pending final browser and Actions results.
+- Initial control iteration passed local browser tests and Actions development build 46338412720, plus HACS/Hassfest 46338412730.
+- Follow-up: summary battery/range/charging shortcuts focus and scroll to Energy; locks to Security; connectivity/sleep to Diagnostics. Keyboard focus and reduced motion are respected.
+- Boot activation uses the existing integration button; its action label follows reported open/closed telemetry. Synthetic activation toggles the demo in both directions. Unknown boot state is labelled Activate boot.
+- Matching local SVG icons and one uniform button grid across climate, lock, boot, both front seats and steering heating; equal dimensions checked at desktop/tablet/mobile widths.
+- Ordinary wheel input scrolls the dashboard instead of zooming. Trackpad Ctrl+wheel pinch and touchscreen pinch remain available, plus accessible keyboard zoom. Middle-button dolly is disabled. Caption now says pinch to zoom.
+- Final combined iteration verification: pending Actions.

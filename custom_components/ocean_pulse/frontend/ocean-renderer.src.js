@@ -18,7 +18,17 @@ export class OceanRenderer {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
     this.camera.position.set(4.8, 2.8, -5.8);
+    // Ordinary wheels scroll the dashboard. Trackpad pinch is delivered as
+    // Ctrl+wheel; touchscreen pinch continues through OrbitControls pointers.
+    this.renderer.domElement.addEventListener(
+      "wheel",
+      (event) => {
+        if (!event.ctrlKey) event.stopImmediatePropagation();
+      },
+      { capture: true, passive: true },
+    );
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.mouseButtons.MIDDLE = null;
     this.controls.target.set(0, 0.7, 0);
     this.controls.enableDamping = true;
     this.controls.enablePan = false;

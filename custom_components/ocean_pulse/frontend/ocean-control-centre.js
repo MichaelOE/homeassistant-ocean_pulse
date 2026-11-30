@@ -196,6 +196,31 @@ function resolve(rows, device, domain, key) {
   );
   return candidates.length === 1 ? candidates[0].entity_id : null;
 }
+const controlIcon = (key) => {
+  const paths = {
+    climate:
+      '<path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6 2.1-2.1"/><circle cx="12" cy="12" r="4"/>',
+    lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
+    unlock:
+      '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2M12 14v3"/>',
+    boot: '<path d="m5 10 2-5h10l2 5v10H5V10Zm0 0h14M8 16h8M8 20v2m8-2v2M8 3l8-1"/>',
+    seat: '<path d="M6 4v8a4 4 0 0 0 4 4h7l2 4M6 20h10M10 4c3 2-2 3 1 5m4-5c3 2-2 3 1 5m4-5c3 2-2 3 1 5"/>',
+    steering:
+      '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="m4 8 6 3m10-3-6 3m-2 3v7"/>',
+  };
+  const name = key.startsWith("cabin_")
+    ? "climate"
+    : key === "doors_lock"
+      ? "lock"
+      : key === "doors_unlock"
+        ? "unlock"
+        : key === "trunk_activate"
+          ? "boot"
+          : key === "steering_wheel_heat"
+            ? "steering"
+            : "seat";
+  return `<svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
+};
 class OceanControlCentre extends HTMLElement {
   constructor() {
     super();
@@ -432,7 +457,10 @@ class OceanControlCentre extends HTMLElement {
       const simulated = {
         doors_lock: ["LOCK_STATUS", "off"],
         doors_unlock: ["LOCK_STATUS", "on"],
-        trunk_activate: ["TRUNK_OPEN", "on"],
+        trunk_activate: [
+          "TRUNK_OPEN",
+          flagValue(this.state?.("TRUNK_OPEN")) === 1 ? "off" : "on",
+        ],
         cabin_temperature_15: ["CLIMATE_ON", "on"],
         cabin_climate_off: ["CLIMATE_ON", "off"],
         driver_seat_heat_med: ["SEAT_HEAT_DRIVER", "Medium"],
@@ -774,7 +802,7 @@ class OceanControlCentre extends HTMLElement {
       domain = "button",
     ) => {
       if (!this.cfg.demo && !this.id(domain, key)) return "";
-      return `<button class="quick-action ${active ? "is-active" : ""}" ${domain === "switch" ? 'data-steer="' + extra + '"' : 'data-key="' + key + '"'} data-control="${key.startsWith("cabin_") ? "climate" : key.startsWith("doors_") ? "locks" : key}" data-label="${esc(label)}" aria-label="${esc(label)}" ${this.busy || !this.controlAvailable(domain, key) ? "disabled" : ""}>${esc(label)}</button>`;
+      return `<button class="quick-action ${active ? "is-active" : ""}" ${domain === "switch" ? 'data-steer="' + extra + '"' : 'data-key="' + key + '"'} data-control="${key.startsWith("cabin_") ? "climate" : key.startsWith("doors_") ? "locks" : key}" data-label="${esc(label)}" aria-label="${esc(label)}" ${this.busy || !this.controlAvailable(domain, key) ? "disabled" : ""}>${controlIcon(key)}<span class="action-label">${esc(label)}</span></button>`;
     };
     const climate = flagValue(this.state("CLIMATE_ON")),
       lock = flagValue(this.state("LOCK_STATUS"));
@@ -800,7 +828,15 @@ class OceanControlCentre extends HTMLElement {
         "Lock",
         "Unlock",
       ) +
-      button("trunk_activate", "Open boot");
+      button(
+        "trunk_activate",
+        flagValue(this.state("TRUNK_OPEN")) === 1
+          ? "Close boot"
+          : flagValue(this.state("TRUNK_OPEN")) === 0
+            ? "Open boot"
+            : "Activate boot",
+        flagValue(this.state("TRUNK_OPEN")) === 1,
+      );
     const seat = (side, label) => {
       const key =
           side === "driver" ? "SEAT_HEAT_DRIVER" : "SEAT_HEAT_PASSENGER",
@@ -810,7 +846,7 @@ class OceanControlCentre extends HTMLElement {
       const command = side + "_seat_heat_" + (active ? "off" : "med");
       if (!this.cfg.demo && !this.id("button", command)) return "";
       const action = active ? "Turn off" : "Set Medium";
-      return `<button class="quick-action seat-toggle ${active ? "is-active" : ""}" data-key="${command}" data-control="${side}-seat" data-label="${label}: ${action}" aria-label="${label}: ${action}; reported ${esc(value)}" ${this.busy || !this.controlAvailable("button", command) ? "disabled" : ""}><span>${label}</span><span class="heat-bars" aria-hidden="true">${[1, 2, 3].map((i) => `<i class="${level >= i ? "lit" : ""}"></i>`).join("")}</span><strong>${esc(value === "—" ? "State unknown" : value)}</strong><small>${action}</small></button>`;
+      return `<button class="quick-action seat-toggle ${active ? "is-active" : ""}" data-key="${command}" data-control="${side}-seat" data-label="${label}: ${action}" aria-label="${label}: ${action}; reported ${esc(value)}" ${this.busy || !this.controlAvailable("button", command) ? "disabled" : ""}>${controlIcon(command)}<span class="action-label">${label}</span><span class="heat-bars" aria-hidden="true">${[1, 2, 3].map((i) => `<i class="${level >= i ? "lit" : ""}"></i>`).join("")}</span><strong>${esc(value === "—" ? "State unknown" : value)}</strong><small>${action}</small></button>`;
     };
     const steering = flagValue(this.state("STEERING_WHEEL_HEAT"));
     const heat =
@@ -827,13 +863,14 @@ class OceanControlCentre extends HTMLElement {
         steering === 1 ? "off" : "on",
         "switch",
       );
-    return `<section class="quick-controls" aria-label="Vehicle controls"><div class="controls primary-controls">${primary}</div><div class="controls heat-controls">${heat}</div><small class="controls-note">Real vehicle commands require confirmation.</small></section>`;
+    return `<section class="quick-controls" aria-label="Vehicle controls"><div class="controls vehicle-actions">${primary}${heat}</div><small class="controls-note">Real vehicle commands require confirmation.</small></section>`;
   }
   render() {
     if (!this.cfg) return;
     // Reattach the existing canvas rather than creating another renderer for each HA state update.
     const focused = this.shadowRoot.activeElement;
     const focusKey = focused?.dataset?.control || focused?.dataset?.key;
+    const focusId = focused?.id;
     const percent = numeric(this.state("SOC"));
     const name = this.cfg.demo
       ? "Demo Ocean"
@@ -925,11 +962,11 @@ class OceanControlCentre extends HTMLElement {
       styles +
       '</style><ha-card><header><div><div class="eyebrow">OCEAN PULSE / CONTROL CENTRE</div><h2>' +
       esc(name) +
-      '</h2></div><span class="pill">' +
+      '</h2></div><button class="pill" data-nav="diagnostics" data-control="nav-connectivity" aria-label="View connectivity and diagnostics">' +
       (this.cfg.demo
         ? "DEMO · NO CONNECTION"
         : esc(this.value("SCU_CONNECTED")) + " · SCU") +
-      "</span></header>" +
+      "</button></header>" +
       selector +
       this.quickControls() +
       '<p role="status" aria-live="polite">' +
@@ -943,25 +980,25 @@ class OceanControlCentre extends HTMLElement {
         : this.car()) +
       '<div class="stage-caption">' +
       (this.cfg.enable_3d
-        ? "Drag to explore · pinch or scroll to zoom"
+        ? "Drag to explore · pinch to zoom"
         : "Vehicle status schematic") +
-      '</div></div><div class="overview"><div class="eyebrow">BATTERY</div><div class="soc">' +
+      '</div></div><div class="overview"><div class="eyebrow">BATTERY</div><button class="soc summary-link" data-nav="energy" data-control="nav-battery" aria-label="View battery and charging details">' +
       esc(this.value("SOC")) +
-      '</div><div class="bar" role="meter" aria-label="Battery charge" aria-valuemin="0" aria-valuemax="100" ' +
+      '</button><div class="bar" role="meter" aria-label="Battery charge" aria-valuemin="0" aria-valuemax="100" ' +
       (percent === null
         ? 'aria-valuetext="Unavailable"'
         : 'aria-valuenow="' + Math.max(0, Math.min(100, percent)) + '"') +
       '><i style="width:' +
       Math.max(0, Math.min(100, percent ?? 0)) +
-      '%"></i></div><h3>' +
+      '%"></i></div><h3><button class="summary-link" data-nav="energy" data-control="nav-range" aria-label="View range and energy details">' +
       esc(this.value("RANGE")) +
-      ' <span>range</span></h3><div class="status-line"><span class="pill">' +
+      ' <span>range</span></button></h3><div class="status-line"><button class="pill" data-nav="security" data-control="nav-security" aria-label="View lock and door security details">' +
       esc(this.value("LOCK_STATUS")) +
-      '</span><span class="pill">' +
+      '</button><button class="pill" data-nav="diagnostics" data-control="nav-sleep" aria-label="View vehicle sleep and diagnostic details">' +
       esc(this.value("CAR_ASLEEP")) +
-      '</span></div><p class="muted">' +
+      '</button></div><button class="summary-link muted" data-nav="energy" data-control="nav-charging" aria-label="View charging details">' +
       esc(this.value("CHARGING").replaceAll("_", " ")) +
-      "</p><small>Last telemetry · " +
+      "</button><small>Last telemetry · " +
       esc(last) +
       '</small><p class="freshness">' +
       esc(freshness) +
@@ -972,6 +1009,10 @@ class OceanControlCentre extends HTMLElement {
           ([title, items]) =>
             '<section class="section ' +
             title.toLowerCase() +
+            '" id="ocean-section-' +
+            title.toLowerCase() +
+            '" tabindex="-1" aria-label="' +
+            title +
             '"><div class="section-heading"><h3>' +
             title +
             '</h3><span class="section-dot" aria-hidden="true"></span></div>' +
@@ -1049,6 +1090,46 @@ class OceanControlCentre extends HTMLElement {
         this.loadHistory();
         this.render();
       });
+    this.shadowRoot
+      .querySelectorAll("[data-nav]")
+      .forEach((button) =>
+        button.setAttribute("aria-description", button.textContent.trim()),
+      );
+    this.shadowRoot.querySelectorAll("[data-nav]").forEach((button) =>
+      button.addEventListener("click", () => {
+        const section = this.shadowRoot.getElementById(
+          "ocean-section-" + button.dataset.nav,
+        );
+        if (!section) return;
+        section.focus({ preventScroll: true });
+        // Direct navigation stays responsive while the 3D renderer is active,
+        // and never introduces motion for users who prefer reduced animation.
+        const behavior = "auto";
+        let parent = section.parentElement,
+          container = null;
+        while (parent && parent !== document.body) {
+          if (
+            /auto|scroll/.test(getComputedStyle(parent).overflowY) &&
+            parent.scrollHeight > parent.clientHeight
+          ) {
+            container = parent;
+            break;
+          }
+          parent = parent.parentElement || parent.getRootNode()?.host;
+        }
+        const top = section.getBoundingClientRect().top;
+        if (container)
+          container.scrollTo({
+            top:
+              container.scrollTop +
+              top -
+              container.getBoundingClientRect().top -
+              18,
+            behavior,
+          });
+        else window.scrollTo({ top: window.scrollY + top - 18, behavior });
+      }),
+    );
     this.shadowRoot.querySelectorAll("[data-detail]").forEach((b) =>
       b.addEventListener("click", () =>
         this.dispatchEvent(
@@ -1093,7 +1174,9 @@ class OceanControlCentre extends HTMLElement {
             CSS.escape(focusKey) +
             '"]',
         )
-        ?.focus();
+        ?.focus({ preventScroll: true });
+    else if (focusId)
+      this.shadowRoot.getElementById(focusId)?.focus({ preventScroll: true });
   }
 }
 if (!customElements.get("ocean-control-centre"))

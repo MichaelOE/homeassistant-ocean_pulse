@@ -58,6 +58,21 @@ try {
     );
     assert.equal(await card.locator(".chart svg").count(), 4);
     assert.equal(await card.locator(".demo-map").count(), 1);
+    const sizes = await card.locator(".quick-action").evaluateAll((buttons) =>
+      buttons.map((b) => ({
+        w: b.getBoundingClientRect().width,
+        h: b.getBoundingClientRect().height,
+        icons: b.querySelectorAll(".action-icon").length,
+      })),
+    );
+    assert.equal(sizes.length, 6);
+    assert.ok(
+      sizes.every(
+        (s) =>
+          Math.abs(s.w - sizes[0].w) < 1 && s.h === sizes[0].h && s.icons === 1,
+      ),
+      "All six controls have matching dimensions and an icon",
+    );
     const actions = await card.locator(".quick-controls").boundingBox();
     assert.ok(
       actions.y + actions.height < viewport.height,
@@ -91,6 +106,66 @@ try {
     await card
       .getByRole("button", { name: "Steering heat · turn on", exact: true })
       .click();
+    for (const [name, target] of [
+      ["View lock and door security details", "security"],
+      ["View battery and charging details", "energy"],
+      ["View range and energy details", "energy"],
+      ["View vehicle sleep and diagnostic details", "diagnostics"],
+      ["View connectivity and diagnostics", "diagnostics"],
+    ]) {
+      await card.getByRole("button", { name, exact: true }).click();
+      await page.waitForFunction(
+        (target) =>
+          document.querySelector("#card").shadowRoot.activeElement?.id ===
+          "ocean-section-" + target,
+        target,
+      );
+      await page.waitForFunction((target) => {
+        const r = document
+          .querySelector("#card")
+          .shadowRoot.getElementById("ocean-section-" + target)
+          .getBoundingClientRect();
+        return r.top >= 0 && r.top < innerHeight;
+      }, target);
+    }
+    if (viewport.width === 1440) {
+      await card.locator("canvas").scrollIntoViewIfNeeded();
+      const canvas = await card.locator("canvas").boundingBox();
+      await page.mouse.move(
+        canvas.x + canvas.width / 2,
+        canvas.y + canvas.height / 2,
+      );
+      const distance = await page.evaluate(() => {
+        const t = document.querySelector("#card").twin;
+        return t.camera.position.distanceTo(t.controls.target);
+      });
+      const scroll = await page.evaluate(() => scrollY);
+      await page.mouse.wheel(0, 240);
+      await page.waitForFunction((scroll) => scrollY > scroll + 50, scroll);
+      assert.ok(
+        Math.abs(
+          (await page.evaluate(() => {
+            const t = document.querySelector("#card").twin;
+            return t.camera.position.distanceTo(t.controls.target);
+          })) - distance,
+        ) < 0.001,
+        "Ordinary wheel scrolls the page without zoom",
+      );
+      await card.locator("canvas").scrollIntoViewIfNeeded();
+      await card
+        .locator("canvas")
+        .dispatchEvent("wheel", {
+          deltaY: -60,
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        });
+      await page.waitForFunction((distance) => {
+        const t = document.querySelector("#card").twin;
+        return t.camera.position.distanceTo(t.controls.target) < distance - 0.1;
+      }, distance);
+      await card.locator("canvas").press("Home");
+    }
     // Actual transforms, independent pivots, and both ends of each animation.
     await page
       .getByRole("button", { name: "Demo settings", exact: true })
@@ -170,6 +245,14 @@ try {
     await card
       .getByText("Demo: Lock simulated. No vehicle command sent.")
       .waitFor();
+    await card.getByRole("button", { name: "Open boot", exact: true }).click();
+    await card.getByRole("button", { name: "Close boot", exact: true }).click();
+    assert.equal(
+      await card
+        .getByRole("button", { name: "Open boot", exact: true })
+        .count(),
+      1,
+    );
     // Layout follows driving position.
     for (const steering of ["lhd", "rhd"]) {
       await page.evaluate((steering) => {
