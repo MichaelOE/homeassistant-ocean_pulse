@@ -384,10 +384,11 @@ class OceanControlCentre extends HTMLElement {
       return;
     }
     if (this.twinError) {
-      host.insertAdjacentHTML(
-        "beforeend",
-        "<small>" + esc(this.twinError) + " · showing schematic</small>",
-      );
+      if (!host.querySelector("small"))
+        host.insertAdjacentHTML(
+          "beforeend",
+          "<small>" + esc(this.twinError) + " · showing schematic</small>",
+        );
       return;
     }
     if (this.twinLoading) return;
@@ -1191,7 +1192,7 @@ class OceanControlCentre extends HTMLElement {
         });
       }
       this.mapCard.hass = this._hass;
-      host.replaceChildren(this.mapCard);
+      if (this.mapCard.parentNode !== host) host.replaceChildren(this.mapCard);
     } catch (e) {
       host.textContent =
         "Map unavailable in this Home Assistant view. Open the location entity for details.";
@@ -1320,6 +1321,74 @@ class OceanControlCentre extends HTMLElement {
       );
     return `<section class="quick-controls" aria-label="Vehicle controls"><div class="controls vehicle-actions">${primary}${heat}</div><small class="controls-note">Real vehicle commands require confirmation.</small></section>`;
   }
+  updateContent(html) {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const key = (node) =>
+      node.nodeType === 1
+        ? node.id ||
+          (node.classList.contains("map-host")
+            ? "map-host"
+            : node.classList.contains("twin-slot")
+              ? "twin-slot"
+              : null)
+        : null;
+    const patch = (parent, fresh) => {
+      let cursor = parent.firstChild;
+      for (const next of [...fresh.childNodes]) {
+        const id = key(next);
+        let current = id
+          ? [...parent.childNodes].find((n) => key(n) === id)
+          : cursor;
+        if (
+          !current ||
+          key(current) !== id ||
+          current.nodeType !== next.nodeType ||
+          current.nodeName !== next.nodeName
+        ) {
+          current = next.cloneNode(true);
+          parent.insertBefore(current, cursor);
+        } else {
+          if (current !== cursor) parent.insertBefore(current, cursor);
+          if (current.nodeType === 3) {
+            if (current.data !== next.data) current.data = next.data;
+          } else if (current.nodeType === 1) {
+            for (const attr of [...current.attributes]) {
+              // Retain measured row spans so an update cannot collapse the
+              // dashboard's height and clamp its scroll position to the top.
+              if (
+                !next.hasAttribute(attr.name) &&
+                !(
+                  attr.name === "style" && current.classList.contains("section")
+                )
+              )
+                current.removeAttribute(attr.name);
+            }
+            for (const attr of next.attributes)
+              if (current.getAttribute(attr.name) !== attr.value)
+                current.setAttribute(attr.name, attr.value);
+            // Native maps and the 3D renderer own these live DOM subtrees.
+            if (
+              !current.classList.contains("twin-slot") &&
+              !(current.classList.contains("map-host") && !this.cfg.demo)
+            )
+              patch(current, next);
+          }
+        }
+        cursor = current.nextSibling;
+      }
+      while (cursor) {
+        const next = cursor.nextSibling;
+        cursor.remove();
+        cursor = next;
+      }
+    };
+    patch(this.shadowRoot, template.content);
+  }
+  listen(element, type, handler) {
+    // Reused controls get one current handler, never accumulating listeners.
+    if (element) element["on" + type] = handler;
+  }
   render() {
     if (!this.cfg) return;
     // Reattach the existing canvas rather than creating another renderer for each HA state update.
@@ -1415,7 +1484,7 @@ class OceanControlCentre extends HTMLElement {
         : age > 30
           ? "Stale telemetry · " + age + " min old"
           : age + " min since update";
-    this.shadowRoot.innerHTML =
+    const content =
       "<style>" +
       styles +
       '</style><ha-card><header><div><div class="eyebrow">OCEAN PULSE / CONTROL CENTRE</div><h2>' +
@@ -1526,52 +1595,51 @@ class OceanControlCentre extends HTMLElement {
       '</div><footer><a href="' +
       new URL("./ASSET-NOTICES.md", import.meta.url).href +
       '" target="_blank" rel="noopener">3D model credits & licences</a><span>Ocean Control Centre · development preview</span></footer></ha-card>';
+    this.updateContent(content);
     this.syncMasonry();
-    this.shadowRoot
-      .querySelector("#card-settings")
-      ?.addEventListener("click", () => this.openSettings());
+    this.listen(this.shadowRoot.querySelector("#card-settings"), "click", () =>
+      this.openSettings(),
+    );
     if (this.cfg.enable_3d) this.syncTwin();
     if (this.cfg.show_location) this.syncMap();
-    this.shadowRoot
-      .querySelector("#load-map")
-      ?.addEventListener("click", () => {
-        this.mapAllowed = true;
-        try {
-          localStorage.setItem(this.mapStorageKey(), "true");
-        } catch {}
-        this.render();
-      });
-    this.shadowRoot
-      .querySelector("#history-hours")
-      ?.addEventListener("change", (e) => {
+    this.listen(this.shadowRoot.querySelector("#load-map"), "click", () => {
+      this.mapAllowed = true;
+      try {
+        localStorage.setItem(this.mapStorageKey(), "true");
+      } catch {}
+      this.render();
+    });
+    this.listen(
+      this.shadowRoot.querySelector("#history-hours"),
+      "change",
+      (e) => {
         this.cfg.history_hours = Number(e.target.value);
         this.loadHistory(true);
         this.render();
-      });
-    this.shadowRoot
-      .querySelector("#vehicle")
-      ?.addEventListener("change", (e) => {
-        this.clearLockRequest();
-        this.clearBootRequest();
-        this.disposeTwin();
-        this.device = e.target.value || null;
-        this.history = {};
-        this.historyToken++;
-        this.historyLoading = false;
-        this.historyStamp = 0;
-        this.mapAllowed = false;
-        this.mapCard = null;
-        this.notice = "";
-        this.loadHistory();
-        this.render();
-      });
+      },
+    );
+    this.listen(this.shadowRoot.querySelector("#vehicle"), "change", (e) => {
+      this.clearLockRequest();
+      this.clearBootRequest();
+      this.disposeTwin();
+      this.device = e.target.value || null;
+      this.history = {};
+      this.historyToken++;
+      this.historyLoading = false;
+      this.historyStamp = 0;
+      this.mapAllowed = false;
+      this.mapCard = null;
+      this.notice = "";
+      this.loadHistory();
+      this.render();
+    });
     this.shadowRoot
       .querySelectorAll("[data-nav]")
       .forEach((button) =>
         button.setAttribute("aria-description", button.textContent.trim()),
       );
     this.shadowRoot.querySelectorAll("[data-nav]").forEach((button) =>
-      button.addEventListener("click", () => {
+      this.listen(button, "click", () => {
         if (button.dataset.nav === "location" && !this.cfg.show_location) {
           this.cfg.show_location = true;
           this.render();
@@ -1612,7 +1680,7 @@ class OceanControlCentre extends HTMLElement {
     this.shadowRoot
       .querySelectorAll("[data-move-card]")
       .forEach((button) =>
-        button.addEventListener("click", () =>
+        this.listen(button, "click", () =>
           this.moveCard(
             button.dataset.moveCard,
             Number(button.dataset.direction),
@@ -1620,7 +1688,7 @@ class OceanControlCentre extends HTMLElement {
         ),
       );
     this.shadowRoot.querySelectorAll("[data-detail]").forEach((b) =>
-      b.addEventListener("click", () =>
+      this.listen(b, "click", () =>
         this.dispatchEvent(
           new CustomEvent("hass-more-info", {
             detail: { entityId: b.dataset.detail },
@@ -1633,7 +1701,7 @@ class OceanControlCentre extends HTMLElement {
     this.shadowRoot
       .querySelectorAll("[data-key]")
       .forEach((b) =>
-        b.addEventListener("click", () =>
+        this.listen(b, "click", () =>
           this.command(
             "button",
             b.dataset.key,
@@ -1645,7 +1713,7 @@ class OceanControlCentre extends HTMLElement {
     this.shadowRoot
       .querySelectorAll("[data-steer]")
       .forEach((b) =>
-        b.addEventListener("click", () =>
+        this.listen(b, "click", () =>
           this.command(
             "switch",
             "steering_wheel_heat",

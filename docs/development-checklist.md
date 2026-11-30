@@ -1,4 +1,4 @@
-# Independent b10 test package
+# Independent b11 test package
 
 - Temporary branch `test/ocean-control-centre-isolated` in the existing `jdebardi/homeassistant-ocean_pulse` fork. No new repository; main and the original feature branch are unchanged.
 - Only `custom_components/ocean_control_centre` is shipped. No Ocean Pulse backend, pairing client, cloud credentials or coordinator. Existing Ocean Pulse owns pairing, polling, vehicle entities and actions.
@@ -28,3 +28,9 @@ Recorder charts have numbered scales, units, first/last timestamps, a series key
 [v1.2.6b10](https://github.com/jdebardi/homeassistant-ocean_pulse/releases/tag/v1.2.6b10) is published from ccf312f. Release asset digests, inner SHA256SUMS, archive integrity, manifest domain/version and byte-identical final frontend sources were checked. ZIP SHA256: af319a3e514c809cba305182508c8f849f1b0c07806c1a216196f9bbabf44e02.
 
 Each energy graph now encloses its own title, scale, time labels and legend in a bordered panel. The open preview was switched to http://127.0.0.1:8766/demo.html?ha=1 and refreshed after this change; four bordered graph panels were observed. Saved preview files and independent package outputs were updated. No b10 update, HA restart or real vehicle command was performed. Native HA editor integration is checked against current frontend source and a synthetic browser stand-in; actual installed b10 use awaits the user's test.
+
+## b11 map interaction fix
+
+Telemetry previously replaced the entire card DOM and reattached the native map. The replacement could also collapse measured masonry rows and clamp the document scroll. Updates now reconcile existing DOM, retain live map/renderer subtrees and measured row spans, and only attach a map when needed. Reused controls receive one current event handler.
+
+Focused browser regression checks repeated six HA updates and explicit redraws after a simulated map pan: no map mount/unmount, same map and outer card, retained camera state and scroll position, and fresh telemetry. Existing settings and confirmed commands are also checked for duplicate handlers. Full CI/publication pending.

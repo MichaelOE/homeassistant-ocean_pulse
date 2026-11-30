@@ -681,10 +681,27 @@ try {
         last_captured: "2020-01-01T00:00:00Z",
       },
     };
+    window.mapMounts = 0;
+    window.mapUnmounts = 0;
+    customElements.define(
+      "ocean-test-map",
+      class extends HTMLElement {
+        connectedCallback() {
+          window.mapMounts++;
+        }
+        disconnectedCallback() {
+          window.mapUnmounts++;
+        }
+      },
+    );
     window.loadCardHelpers = async () => ({
       createCardElement: (cfg) => {
         window.mapConfigs.push(cfg);
-        const el = document.createElement("div");
+        const el = document.createElement("ocean-test-map");
+        el.style.cssText = "display:block;height:240px";
+        el.addEventListener("pointerdown", () => {
+          el.dataset.camera = "panned-and-zoomed";
+        });
         el.textContent = "Synthetic native map";
         return el;
       },
@@ -779,6 +796,58 @@ try {
     "cards",
     0,
   ]);
+  // HA updates and history/control redraws must not unmount an active map
+  // or collapse the document and reset the scroll position.
+  await card.getByText("Synthetic native map", { exact: true }).click();
+  const beforeMap = await live.evaluate(() => ({
+    y: scrollY,
+    mounts: window.mapMounts,
+    unmounts: window.mapUnmounts,
+  }));
+  assert.ok(
+    beforeMap.y > 100,
+    "Regression starts with the page scrolled down to the map",
+  );
+  await live.evaluate(async () => {
+    const c = document.querySelector("#card");
+    const root = c.shadowRoot.querySelector("ha-card");
+    const map = c.mapCard;
+    for (let i = 0; i < 6; i++) {
+      window.mockHass.states["sensor.renamed_soc_a"] = {
+        ...window.mockHass.states["sensor.renamed_soc_a"],
+        state: String(73 + i),
+      };
+      c.hass = { ...window.mockHass };
+      c.render();
+      await new Promise(requestAnimationFrame);
+    }
+    window.sameMap =
+      c.mapCard === map && c.shadowRoot.querySelector("ha-card") === root;
+  });
+  const afterMap = await live.evaluate(() => ({
+    y: scrollY,
+    mounts: window.mapMounts,
+    unmounts: window.mapUnmounts,
+    camera: document.querySelector("#card").mapCard.dataset.camera,
+    same: window.sameMap,
+  }));
+  assert.equal(
+    afterMap.mounts,
+    beforeMap.mounts,
+    "No map reconnects during repeated HA updates",
+  );
+  assert.equal(
+    afterMap.unmounts,
+    beforeMap.unmounts,
+    "No map disconnects during repeated HA updates",
+  );
+  assert.equal(afterMap.same, true);
+  assert.equal(afterMap.camera, "panned-and-zoomed");
+  assert.ok(
+    Math.abs(afterMap.y - beforeMap.y) <= 2,
+    "Scroll position survives repeated telemetry updates",
+  );
+  assert.equal(await card.locator(".soc").textContent(), "78");
   live.once("dialog", (d) => d.dismiss());
   await card.getByRole("button", { name: "Unlock", exact: true }).click();
   assert.equal(await live.evaluate(() => window.serviceCalls.length), 0);
