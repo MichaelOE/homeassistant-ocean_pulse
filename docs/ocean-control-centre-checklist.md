@@ -70,7 +70,7 @@ The first new build (46337179818) failed because Playwright 1.58.2 does not supp
 
 ## Visual Climate and Security panels
 
-- Climate is an integrated cabin illustration with positioned driver/passenger setpoints, seat intensity bars, a steering heater, front/rear defrost, airflow, recirculation, cabin/outside temperatures and HVAC status. The previous repeated metric list is removed.
+- Climate is an integrated cabin illustration with positioned driver/passenger setpoints, seat heat waves, a steering heater, front/rear defrost, airflow, recirculation, cabin/outside temperatures and HVAC status. The previous repeated metric list is removed.
 - Security is a vehicle diagram with positioned individual door status, lock indicator and boot readout. Missing telemetry is explicitly Unknown and stays grey; status readouts open the corresponding HA entity details.
 - Boot action/status artwork now uses a side view with a raised tailgate.
 - HVAC symbols use familiar automotive conventions: fan, snowflake, thermometer, recirculation, heated seat/steering wheel, curved windscreen defrost and rectangular rear-window defrost. Reference terminology: [ISO 2575](https://www.iso.org/standard/68409.html) and [ISO 7000](https://www.iso.org/standard/78717.html). The initial UI symbols were independently drawn; the later symbol refinement below records the sourced defrost vectors. No application conformance certification is claimed.
@@ -86,4 +86,4 @@ Final screenshot QA refinement: corrected heated-seat icon colour specificity so
 - Recirculation now has a clearer side-view cabin and loop arrow.
 - Replaced approximate defrost drawings with Mrmw's CC0 vectorizations of ISO 7000-0635A and 0636A. Original assets, source links and notices are bundled locally; reference corner marks are omitted from the UI without changing glyph geometry.
 - Seat heat intensity is shown by 1/2/3 lit wavy lines instead of separate bars, in the cabin and top control buttons. Active seat frames and steering heating glow amber. The lock control shows current-state green/red/unknown colouring independently of its next-action label.
-- Verification pending final local visual review and Actions run.
+- Verified implementation 50d0378: [development build 46343227468](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46343227468) passed unit tests, browser checks, build and packaging. [Validation 46343227461](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46343227461) passed HACS and Hassfest. Seat wave counts/colours, active steering heating, current lock colours, temperature placement and sourced defrost assets are covered by the browser checks. Exact CI artifact digests, package checksums and ZIP integrity were verified; mobile light-theme screenshot was visually reviewed. Updated packages, screenshots and extracted preview are in outputs.
