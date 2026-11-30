@@ -47,7 +47,7 @@ enable_3d: true
 
 Locally bundled 3D model and renderer; compact battery/status shortcuts; visual Security and Climate; recorded energy graphs; native HA map; configurable card order; RHD/LHD seat placement; supported confirmed vehicle actions with pending feedback; and HA English Boot/Trunk terminology. Paint, wheels and appearance are editable in the card editor.
 
-The card follows your HA theme: open your profile, then Appearance to choose light/dark. The cog next to the connection pill opens HA’s card editor for administrators on editable dashboards. Existing explicit remote-controls settings are preserved; if b9 created your card with controls off, enable them once using this cog and save. Map opt-in is remembered per browser, dashboard and vehicle. Its marker shows a car symbol and the full vehicle name instead of tracker initials.
+The card follows your HA theme: open your profile and use the Theme card to choose light/dark. The cog next to the connection pill opens HA’s card editor for administrators on editable dashboards. Existing explicit remote-controls settings are preserved; if b9 created your card with controls off, enable them once using this cog and save. Map opt-in is remembered per browser, dashboard and vehicle. Its marker shows a car symbol and the full vehicle name instead of tracker initials.
 
 Vehicle pairing and telemetry remain owned by the existing Ocean Pulse integration. This package has no backend API client and requires no new car authentication.
 

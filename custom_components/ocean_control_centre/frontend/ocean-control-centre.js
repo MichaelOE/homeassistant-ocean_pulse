@@ -1424,7 +1424,7 @@ class OceanControlCentre extends HTMLElement {
       (this.cfg.demo
         ? "DEMO · NO CONNECTION"
         : esc(this.value("SCU_CONNECTED")) + " · SCU") +
-      '</button><slot name="settings"><button class="settings-cog" id="card-settings" aria-label="Card settings" title="Card settings"><ha-icon icon="mdi:cog"></ha-icon></button></slot></div></header>' +
+      '</button><slot name="settings"><button class="settings-cog" id="card-settings" aria-label="Card settings" title="Card settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 3-.6 2.2-2 .9-2-.6L2 9l1.6 1.6v2.3L2 14.5 4.4 18l2-.6 2 .9L9 21h4l.6-2.7 2-.9 2 .6 2.4-3.5-1.6-1.6v-2.3L20 9l-2.4-3.5-2 .6-2-.9L13 3Z"/><circle cx="11" cy="12" r="3"/></svg></button></slot></div></header>' +
       selector +
       this.quickControls() +
       '<p role="status" aria-live="polite">' +

@@ -741,7 +741,7 @@ try {
   // A card rebuild (the same path used on dashboard refresh) remembers map opt-in.
   await live.evaluate(async () => {
     const c = document.querySelector("#card");
-    c.setConfig({ enable_3d: false });
+    c.setConfig({ enable_3d: false, device_id: "a" });
     c.hass = window.mockHass;
     await c.discover();
   });
