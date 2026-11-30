@@ -53,3 +53,12 @@ No real VINs, telemetry, credentials or locations are included in fixtures. The 
 Additional local checks passed for all fourteen paint presets through the graphical editor, F7 wheel selection, reduced-motion animation, renderer disposal/reconnect and actual WebGL context loss with schematic fallback. These checks supplement the committed browser suite.
 
 The first new build (46337179818) failed because Playwright 1.58.2 does not support the new ubuntu-latest (26.04) dependency installation. Pinning the development job to supported Ubuntu 24.04 resolved it. No application test failed in that run.
+
+## Product review iteration — accessible controls
+
+- Demo settings, theme and synthetic telemetry moved into one compact popover.
+- Vehicle actions appear directly below the vehicle name. Climate, locks, steering heating and front seat heating select their next action from reported telemetry. Unknown locks/climate retain explicit choices.
+- Seat heating displays three reported intensity bars. Existing integration buttons support Medium/Off only; no new vehicle commands or low/high setpoints were invented.
+- Focus is retained across dynamic action changes; HA telemetry updates the controls while a button has focus.
+- Added tests for action polarity, unknown state, front seat and steering toggles, mobile first-viewport accessibility and live telemetry refresh.
+- Verification for this iteration: pending final browser and Actions results.

@@ -58,7 +58,43 @@ try {
     );
     assert.equal(await card.locator(".chart svg").count(), 4);
     assert.equal(await card.locator(".demo-map").count(), 1);
+    const actions = await card.locator(".quick-controls").boundingBox();
+    assert.ok(
+      actions.y + actions.height < viewport.height,
+      "Frequently used controls fit in the initial viewport",
+    );
+    await card.getByRole("button", { name: /Driver seat: Set Medium/ }).click();
+    assert.equal(
+      await card.locator('[data-control="driver-seat"] .lit').count(),
+      2,
+    );
+    await card.getByRole("button", { name: /Driver seat: Turn off/ }).click();
+    assert.equal(
+      await card.locator('[data-control="driver-seat"] .lit').count(),
+      0,
+    );
+    await card
+      .getByRole("button", { name: "Stop climate", exact: true })
+      .click();
+    await card
+      .getByRole("button", { name: "Start climate · 15 min", exact: true })
+      .click();
+    assert.equal(
+      await card
+        .getByRole("button", { name: "Stop climate", exact: true })
+        .count(),
+      1,
+    );
+    await card
+      .getByRole("button", { name: "Steering heat · turn off", exact: true })
+      .click();
+    await card
+      .getByRole("button", { name: "Steering heat · turn on", exact: true })
+      .click();
     // Actual transforms, independent pivots, and both ends of each animation.
+    await page
+      .getByRole("button", { name: "Demo settings", exact: true })
+      .click();
     await page
       .getByText("Simulated vehicle telemetry", { exact: true })
       .click();
@@ -69,7 +105,12 @@ try {
       ["DOOR_RR_OPEN", "Hinge_Door_RR", "RR"],
       ["TRUNK_OPEN", "Hinge_Tailgate", "hatch"],
     ]) {
+      if (!(await page.locator("#preview-tools").isVisible()))
+        await page
+          .getByRole("button", { name: "Demo settings", exact: true })
+          .click();
       await page.locator('#simulation input[data-key="' + key + '"]').check();
+      await page.getByRole("button", { name: "Close demo settings" }).click();
       await card.locator("canvas").scrollIntoViewIfNeeded();
       await page.waitForFunction(
         (k) => document.querySelector("#card").twin.current[k] > 0.95,
@@ -82,14 +123,22 @@ try {
         }, pivot),
         true,
       );
+      await page
+        .getByRole("button", { name: "Demo settings", exact: true })
+        .click();
       await page.locator('#simulation input[data-key="' + key + '"]').uncheck();
+      await page.getByRole("button", { name: "Close demo settings" }).click();
       await card.locator("canvas").scrollIntoViewIfNeeded();
       await page.waitForFunction(
         (k) => document.querySelector("#card").twin.current[k] < 0.05,
         current,
       );
     }
+    await page
+      .getByRole("button", { name: "Demo settings", exact: true })
+      .click();
     await page.locator('#simulation input[data-key="LOCK_STATUS"]').check();
+    await page.getByRole("button", { name: "Close demo settings" }).click();
     await card.locator("canvas").scrollIntoViewIfNeeded();
     await page.waitForFunction(
       () => document.querySelector("#card").twin.current.handles > 0.95,
@@ -117,10 +166,9 @@ try {
         true,
       );
     }
-    await card.getByText("Vehicle controls", { exact: true }).click();
-    await card.getByRole("button", { name: "Unlock", exact: true }).click();
+    await card.getByRole("button", { name: "Lock", exact: true }).click();
     await card
-      .getByText("Demo: Unlock simulated. No vehicle command sent.")
+      .getByText("Demo: Lock simulated. No vehicle command sent.")
       .waitFor();
     // Layout follows driving position.
     for (const steering of ["lhd", "rhd"]) {
@@ -137,7 +185,11 @@ try {
         steering === "lhd" ? "SEAT_HEAT_DRIVER" : "SEAT_HEAT_PASSENGER",
       );
     }
+    await page
+      .getByRole("button", { name: "Demo settings", exact: true })
+      .click();
     await page.getByRole("button", { name: "Switch light / dark" }).click();
+    await page.getByRole("button", { name: "Close demo settings" }).click();
     await page.screenshot({
       path: "test-results/demo-light-" + viewport.width + ".png",
       fullPage: true,
@@ -166,6 +218,7 @@ try {
       ["binary_sensor", "LOCK_STATUS"],
       ["binary_sensor", "DOOR_FL_OPEN"],
       ["button", "doors_unlock"],
+      ["button", "doors_lock"],
       ["device_tracker", "device_location"],
     ];
     const rows = specs.flatMap(([domain, key]) =>
@@ -254,7 +307,6 @@ try {
   assert.deepEqual(await live.evaluate(() => window.mapConfigs[0].entities), [
     "device_tracker.renamed_device_location_a",
   ]);
-  await card.getByText("Vehicle controls", { exact: true }).click();
   live.once("dialog", (d) => d.dismiss());
   await card.getByRole("button", { name: "Unlock", exact: true }).click();
   assert.equal(await live.evaluate(() => window.serviceCalls.length), 0);
@@ -266,6 +318,21 @@ try {
   assert.deepEqual(await live.evaluate(() => window.serviceCalls), [
     ["button", "press", { entity_id: "button.renamed_doors_unlock_a" }],
   ]);
+  // Telemetry changes the next action even while a control retains focus.
+  await live.evaluate(() => {
+    const c = document.querySelector("#card");
+    c.shadowRoot.querySelector('[data-key="doors_unlock"]').focus();
+    window.mockStates["binary_sensor.renamed_lock_status_a"].state = "on";
+    c.hass = window.mockHass;
+  });
+  assert.equal(
+    await card.getByRole("button", { name: "Lock", exact: true }).count(),
+    1,
+  );
+  assert.equal(
+    await card.getByRole("button", { name: "Unlock", exact: true }).count(),
+    0,
+  );
   // Switching vehicles clears the old vehicle's history and map permission.
   await card.locator("#vehicle").selectOption("b");
   assert.equal(

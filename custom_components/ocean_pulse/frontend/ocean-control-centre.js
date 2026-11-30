@@ -71,17 +71,6 @@ const sections = {
     ["device_name", "Device name"],
   ],
 };
-const commands = [
-  ["doors_lock", "Lock"],
-  ["doors_unlock", "Unlock"],
-  ["trunk_activate", "Open boot"],
-  ["cabin_temperature_15", "Climate · 15 min"],
-  ["cabin_climate_off", "Climate off"],
-  ["driver_seat_heat_med", "Driver heat · medium"],
-  ["driver_seat_heat_off", "Driver heat off"],
-  ["passenger_seat_heat_med", "Passenger heat · medium"],
-  ["passenger_seat_heat_off", "Passenger heat off"],
-];
 const demo = {
   SOC: ["72", "%"],
   RANGE: ["198", "mi"],
@@ -240,7 +229,7 @@ class OceanControlCentre extends HTMLElement {
     const first = !this._hass;
     this._hass = h;
     if (first || !this.loaded) this.discover();
-    if (!this.shadowRoot.activeElement) this.render();
+    if (this.shadowRoot.activeElement?.tagName !== "SELECT") this.render();
     else this.syncTwin();
     if (this.mapCard) this.mapCard.hass = h;
     this.loadHistory();
@@ -764,11 +753,87 @@ class OceanControlCentre extends HTMLElement {
         "Map unavailable in this Home Assistant view. Open the location entity for details.";
     }
   }
+  controlAvailable(domain, key) {
+    if (this.cfg.demo) return true;
+    const id = this.id(domain, key),
+      state = this._hass?.states[id];
+    return (
+      !!id &&
+      !!state &&
+      state.state !== "unavailable" &&
+      (domain !== "switch" || !missing(state))
+    );
+  }
+  quickControls() {
+    if (!this.cfg.remote_controls) return "";
+    const button = (
+      key,
+      label,
+      active = false,
+      extra = "",
+      domain = "button",
+    ) => {
+      if (!this.cfg.demo && !this.id(domain, key)) return "";
+      return `<button class="quick-action ${active ? "is-active" : ""}" ${domain === "switch" ? 'data-steer="' + extra + '"' : 'data-key="' + key + '"'} data-control="${key.startsWith("cabin_") ? "climate" : key.startsWith("doors_") ? "locks" : key}" data-label="${esc(label)}" aria-label="${esc(label)}" ${this.busy || !this.controlAvailable(domain, key) ? "disabled" : ""}>${esc(label)}</button>`;
+    };
+    const climate = flagValue(this.state("CLIMATE_ON")),
+      lock = flagValue(this.state("LOCK_STATUS"));
+    const pair = (state, onKey, offKey, onLabel, offLabel) => {
+      if (state === null)
+        return button(onKey, onLabel) + button(offKey, offLabel);
+      return state === 1
+        ? button(offKey, offLabel, true)
+        : button(onKey, onLabel);
+    };
+    const primary =
+      pair(
+        climate,
+        "cabin_temperature_15",
+        "cabin_climate_off",
+        "Start climate · 15 min",
+        "Stop climate",
+      ) +
+      pair(
+        lock === null ? null : 1 - lock,
+        "doors_lock",
+        "doors_unlock",
+        "Lock",
+        "Unlock",
+      ) +
+      button("trunk_activate", "Open boot");
+    const seat = (side, label) => {
+      const key =
+          side === "driver" ? "SEAT_HEAT_DRIVER" : "SEAT_HEAT_PASSENGER",
+        value = this.value(key),
+        level = { Off: 0, Low: 1, Medium: 2, High: 3 }[value],
+        active = level > 0;
+      const command = side + "_seat_heat_" + (active ? "off" : "med");
+      if (!this.cfg.demo && !this.id("button", command)) return "";
+      const action = active ? "Turn off" : "Set Medium";
+      return `<button class="quick-action seat-toggle ${active ? "is-active" : ""}" data-key="${command}" data-control="${side}-seat" data-label="${label}: ${action}" aria-label="${label}: ${action}; reported ${esc(value)}" ${this.busy || !this.controlAvailable("button", command) ? "disabled" : ""}><span>${label}</span><span class="heat-bars" aria-hidden="true">${[1, 2, 3].map((i) => `<i class="${level >= i ? "lit" : ""}"></i>`).join("")}</span><strong>${esc(value === "—" ? "State unknown" : value)}</strong><small>${action}</small></button>`;
+    };
+    const steering = flagValue(this.state("STEERING_WHEEL_HEAT"));
+    const heat =
+      seat("driver", "Driver seat") +
+      seat("passenger", "Passenger seat") +
+      button(
+        "steering_wheel_heat",
+        steering === 1
+          ? "Steering heat · turn off"
+          : steering === 0
+            ? "Steering heat · turn on"
+            : "Steering heat · state unknown",
+        steering === 1,
+        steering === 1 ? "off" : "on",
+        "switch",
+      );
+    return `<section class="quick-controls" aria-label="Vehicle controls"><div class="controls primary-controls">${primary}</div><div class="controls heat-controls">${heat}</div><small class="controls-note">Real vehicle commands require confirmation.</small></section>`;
+  }
   render() {
     if (!this.cfg) return;
     // Reattach the existing canvas rather than creating another renderer for each HA state update.
     const focused = this.shadowRoot.activeElement;
-    const focusKey = focused?.dataset?.key;
+    const focusKey = focused?.dataset?.control || focused?.dataset?.key;
     const percent = numeric(this.state("SOC"));
     const name = this.cfg.demo
       ? "Demo Ocean"
@@ -798,27 +863,6 @@ class OceanControlCentre extends HTMLElement {
           );
         })
         .join("");
-    const controls = commands
-      .filter(([k]) => this.cfg.demo || this.id("button", k))
-      .map(
-        ([k, l]) =>
-          '<button data-key="' +
-          k +
-          '" ' +
-          (this.busy ||
-          (!this.cfg.demo &&
-            (!this._hass?.states[this.id("button", k)] ||
-              this._hass.states[this.id("button", k)].state === "unavailable"))
-            ? "disabled"
-            : "") +
-          ">" +
-          esc(l) +
-          "</button>",
-      )
-      .join("");
-    const steering = this.cfg.demo
-      ? "demo"
-      : this.id("switch", "steering_wheel_heat");
     const selector =
       !this.cfg.demo && this.devices.length > 1
         ? '<label>Vehicle <select id="vehicle"><option value="">Select vehicle</option>' +
@@ -887,6 +931,10 @@ class OceanControlCentre extends HTMLElement {
         : esc(this.value("SCU_CONNECTED")) + " · SCU") +
       "</span></header>" +
       selector +
+      this.quickControls() +
+      '<p role="status" aria-live="polite">' +
+      esc(this.notice) +
+      "</p>" +
       '<div class="hero"><div class="vehicle-stage">' +
       (this.cfg.enable_3d
         ? '<div class="twin-slot"><div class="fallback">' +
@@ -918,27 +966,7 @@ class OceanControlCentre extends HTMLElement {
       '</small><p class="freshness">' +
       esc(freshness) +
       '</p></div></div><p class="legend">Openings are illustrative. Green closed · coral open · grey unknown. Unknown telemetry does not confirm vehicle security. 3D retains the last known opening pose.</p>' +
-      (this.cfg.remote_controls
-        ? '<details class="remote"><summary>Vehicle controls</summary><p>Each real command requires confirmation. Submitted commands need telemetry confirmation.</p><div class="controls">' +
-          controls +
-          (steering
-            ? '<button data-steer="on" ' +
-              (this.busy ||
-              (!this.cfg.demo && missing(this._hass?.states[steering]))
-                ? "disabled"
-                : "") +
-              '>Steering heat on</button><button data-steer="off" ' +
-              (this.busy ||
-              (!this.cfg.demo && missing(this._hass?.states[steering]))
-                ? "disabled"
-                : "") +
-              ">Steering heat off</button>"
-            : "") +
-          "</div></details>"
-        : "") +
-      '<p role="status" aria-live="polite">' +
-      esc(this.notice) +
-      '</p><div class="grid">' +
+      '<div class="grid">' +
       Object.entries(sections)
         .map(
           ([title, items]) =>
@@ -947,7 +975,10 @@ class OceanControlCentre extends HTMLElement {
             '"><div class="section-heading"><h3>' +
             title +
             '</h3><span class="section-dot" aria-hidden="true"></span></div>' +
-            (title === "Climate" ? this.climate() : "") +
+            (title === "Climate"
+              ? this.climate() +
+                '<p class="controls-note">Seat bars show reported Low, Medium or High. Front seat heating can currently be set to Medium or Off.</p>'
+              : "") +
             '<div class="metrics">' +
             fields(items) +
             "</div>" +
@@ -990,13 +1021,6 @@ class OceanControlCentre extends HTMLElement {
       '" target="_blank" rel="noopener">3D model credits & licences</a><span>Ocean Control Centre · development preview</span></footer></ha-card>';
     if (this.cfg.enable_3d) this.syncTwin();
     if (this.cfg.show_location) this.syncMap();
-    const remote = this.shadowRoot.querySelector(".remote");
-    if (remote) {
-      remote.open = !!this.remoteOpen;
-      remote.addEventListener("toggle", () => {
-        this.remoteOpen = remote.open;
-      });
-    }
     this.shadowRoot
       .querySelector("#load-map")
       ?.addEventListener("click", () => {
@@ -1040,7 +1064,12 @@ class OceanControlCentre extends HTMLElement {
       .querySelectorAll("[data-key]")
       .forEach((b) =>
         b.addEventListener("click", () =>
-          this.command("button", b.dataset.key, b.textContent, "press"),
+          this.command(
+            "button",
+            b.dataset.key,
+            b.dataset.label || b.textContent,
+            "press",
+          ),
         ),
       );
     this.shadowRoot
@@ -1050,14 +1079,20 @@ class OceanControlCentre extends HTMLElement {
           this.command(
             "switch",
             "steering_wheel_heat",
-            b.textContent,
+            b.dataset.label || b.textContent,
             "turn_" + b.dataset.steer,
           ),
         ),
       );
     if (focusKey)
       this.shadowRoot
-        .querySelector('[data-key="' + CSS.escape(focusKey) + '"]')
+        .querySelector(
+          '[data-control="' +
+            CSS.escape(focusKey) +
+            '"], [data-key="' +
+            CSS.escape(focusKey) +
+            '"]',
+        )
         ?.focus();
   }
 }

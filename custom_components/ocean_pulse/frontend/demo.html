@@ -54,6 +54,64 @@
       a {
         color: #9bd9ff;
       }
+      .preview-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 0 0 10px;
+        color: var(--secondary-text-color);
+        font-size: 10px;
+        letter-spacing: 0.8px;
+      }
+      .preview-toolbar button,
+      .tools-heading button {
+        font: inherit;
+        background: transparent;
+        color: var(--primary-text-color);
+        border: 1px solid var(--divider-color);
+        border-radius: 9px;
+        padding: 10px;
+        min-height: 40px;
+        cursor: pointer;
+      }
+      #preview-tools {
+        margin: auto;
+        inset: 16px;
+        width: min(560px, calc(100vw - 32px));
+        max-height: calc(100dvh - 32px);
+        overflow: auto;
+        background: var(--card-background-color);
+        color: var(--primary-text-color);
+        border: 1px solid var(--divider-color);
+        border-radius: 18px;
+        padding: 20px;
+      }
+      #preview-tools::backdrop {
+        background: #0009;
+      }
+      .tools-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 16px;
+      }
+      .tools-heading h2 {
+        font-size: 20px;
+        margin: 0;
+      }
+      #theme-setting {
+        margin-bottom: 16px;
+      }
+      @media (max-width: 450px) {
+        .preview-toolbar {
+          font-size: 8px;
+          letter-spacing: 0.3px;
+        }
+        .preview-toolbar button {
+          font-size: 10px;
+        }
+      }
       ocean-control-centre {
         display: block;
       }
@@ -61,21 +119,39 @@
   </head>
   <body>
     <main>
-      <header>
-        <h1>Ocean Control Centre</h1>
-        <p>
-          Standalone development preview · synthetic data only · no vehicle
-          connection
-        </p>
-      </header>
-      <details>
-        <summary>Vehicle configuration</summary>
-        <ocean-control-centre-editor id="editor"></ocean-control-centre-editor>
-      </details>
-      <details>
-        <summary>Simulated vehicle telemetry</summary>
-        <div id="simulation"></div>
-      </details>
+      <div class="preview-toolbar">
+        <span>SYNTHETIC PREVIEW · NO VEHICLE CONNECTION</span
+        ><button
+          id="demo-tools"
+          popovertarget="preview-tools"
+          aria-label="Demo settings"
+        >
+          ⚙ <span>Demo settings</span>
+        </button>
+      </div>
+      <aside id="preview-tools" popover aria-label="Demo settings">
+        <div class="tools-heading">
+          <h2>Demo settings</h2>
+          <button
+            popovertarget="preview-tools"
+            popovertargetaction="hide"
+            aria-label="Close demo settings"
+          >
+            ×
+          </button>
+        </div>
+        <div id="theme-setting"></div>
+        <details>
+          <summary>Vehicle configuration</summary>
+          <ocean-control-centre-editor
+            id="editor"
+          ></ocean-control-centre-editor>
+        </details>
+        <details>
+          <summary>Simulated vehicle telemetry</summary>
+          <div id="simulation"></div>
+        </details>
+      </aside>
       <ocean-control-centre id="card"></ocean-control-centre>
       <footer>
         <a href="./ASSET-NOTICES.md">Model attribution and licence notices</a>
@@ -96,7 +172,7 @@
       theme.textContent = "Switch light / dark";
       theme.style.cssText =
         "padding:10px 14px;border:1px solid #637785;border-radius:9px;background:transparent;color:inherit;cursor:pointer";
-      document.querySelector("header").append(theme);
+      document.querySelector("#theme-setting").append(theme);
       theme.onclick = () => {
         const light = document.documentElement.dataset.theme !== "light";
         document.documentElement.dataset.theme = light ? "light" : "dark";

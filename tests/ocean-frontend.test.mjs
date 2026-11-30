@@ -310,3 +310,49 @@ test("history draws gaps for unavailable samples and safely handles no data", ()
     /No recorded history/,
   );
 });
+
+test("quick controls use reported state to choose one action per function", () => {
+  const c = {
+    cfg: { demo: true, remote_controls: true },
+    busy: false,
+    state: (k) => ({
+      state: {
+        CLIMATE_ON: "on",
+        LOCK_STATUS: "off",
+        STEERING_WHEEL_HEAT: "on",
+      }[k],
+    }),
+    value: (k) =>
+      ({ SEAT_HEAT_DRIVER: "Off", SEAT_HEAT_PASSENGER: "High" })[k] || "—",
+    controlAvailable: () => true,
+  };
+  const html = OceanControlCentre.prototype.quickControls.call(c);
+  assert.match(html, /data-key="cabin_climate_off"/);
+  assert.doesNotMatch(html, /data-key="cabin_temperature_15"/);
+  assert.match(html, /data-key="doors_unlock"/);
+  assert.doesNotMatch(html, /data-key="doors_lock"/);
+  assert.match(html, /data-key="driver_seat_heat_med"/);
+  assert.doesNotMatch(html, /data-key="driver_seat_heat_off"/);
+  assert.match(html, /data-key="passenger_seat_heat_off"/);
+  assert.doesNotMatch(html, /data-key="passenger_seat_heat_med"/);
+  assert.equal((html.match(/data-steer=/g) || []).length, 1);
+  assert.match(html, /data-steer="off"/);
+  assert.equal((html.match(/class="lit"/g) || []).length, 3);
+  c.cfg.remote_controls = false;
+  assert.equal(OceanControlCentre.prototype.quickControls.call(c), "");
+});
+test("unknown quick-control state does not guess lock or climate status", () => {
+  const c = {
+    cfg: { demo: true, remote_controls: true },
+    state: () => null,
+    value: () => "—",
+    controlAvailable: () => true,
+  };
+  const html = OceanControlCentre.prototype.quickControls.call(c);
+  assert.match(html, /data-key="doors_unlock"/);
+  assert.match(html, /data-key="doors_lock"/);
+  assert.match(html, /data-key="cabin_climate_off"/);
+  assert.match(html, /data-key="cabin_temperature_15"/);
+  assert.match(html, /State unknown/);
+  assert.doesNotMatch(html, /class="lit"/);
+});
