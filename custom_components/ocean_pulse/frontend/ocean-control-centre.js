@@ -552,9 +552,9 @@ class OceanControlCentre extends HTMLElement {
       if (!this.lockPending) return;
       this.clearLockRequest();
       this.notice =
-        "No updated lock status received within 60 seconds. Check the vehicle status before retrying.";
+        "No updated lock status received within 150 seconds. Check the vehicle status before retrying.";
       this.render();
-    }, 60000);
+    }, 150000);
   }
   syncLockRequest() {
     if (!this.lockPending) return;
@@ -588,9 +588,9 @@ class OceanControlCentre extends HTMLElement {
       this.notice =
         "No updated " +
         bootName(this).toLowerCase() +
-        " status received within 60 seconds. Check the vehicle status before retrying.";
+        " status received within 150 seconds. Check the vehicle status before retrying.";
       this.render();
-    }, 60000);
+    }, 150000);
   }
   syncBootRequest() {
     if (!this.bootPending) return;

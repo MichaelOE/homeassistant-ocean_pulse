@@ -548,10 +548,10 @@ test("lock feedback starts before service response and waits for new target tele
   c.beginLockRequest("doors_lock");
   assert.deepEqual(flashes, [2, 1]);
   const timer = scheduled.at(-1);
-  assert.equal(timer.delay, 60000);
+  assert.equal(timer.delay, 150000);
   timer.fn();
   assert.equal(c.lockPending, null);
-  assert.match(c.notice, /60 seconds/);
+  assert.match(c.notice, /150 seconds/);
   assert.equal(raw, "on", "Timeout does not invent a locked state");
 });
 test("failed and cancelled lock requests do not leave pending indicators", async () => {
@@ -618,10 +618,10 @@ test("boot requests wait for fresh target state, time out and handle unknown sta
   c.beginBootRequest("trunk_activate");
   assert.equal(c.bootPending.expected, 0);
   const timer = scheduled.at(-1);
-  assert.equal(timer.delay, 60000);
+  assert.equal(timer.delay, 150000);
   timer.fn();
   assert.equal(c.bootPending, null);
-  assert.match(c.notice, /60 seconds/);
+  assert.match(c.notice, /150 seconds/);
   assert.equal(raw, "on");
   raw = "unknown";
   stamp = "unknown";
