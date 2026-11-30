@@ -1,4 +1,5 @@
 """A bounded command-response interval on the existing HA coordinator."""
+
 from __future__ import annotations
 
 from datetime import timedelta
@@ -8,17 +9,21 @@ from typing import Any
 from homeassistant.core import callback
 from homeassistant.helpers.event import async_call_later
 
-from .const import SCAN_INTERVAL_DEFAULT, SCAN_INTERVAL_RUNNING
-
-COMMAND_POLL_SECONDS = 10
-COMMAND_POLL_WINDOW = 120
+from .const import (
+    COMMAND_POLL_SECONDS,
+    COMMAND_POLL_WINDOW,
+    SCAN_INTERVAL_DEFAULT,
+    SCAN_INTERVAL_RUNNING,
+)
 
 
 def normal_interval(data: dict[str, Any] | None) -> timedelta:
     """Retain the integration's existing running/charging/parked policy."""
     data = data or {}
     running = data.get("POWER_MODE") != "off" or data.get("CHARGING") in (1, 2)
-    return timedelta(seconds=SCAN_INTERVAL_RUNNING if running else SCAN_INTERVAL_DEFAULT)
+    return timedelta(
+        seconds=SCAN_INTERVAL_RUNNING if running else SCAN_INTERVAL_DEFAULT
+    )
 
 
 class CommandPolling:
@@ -53,7 +58,9 @@ class CommandPolling:
             self.deadline = 0.0
             self.coordinator.update_interval = normal_interval(self.coordinator.data)
 
-        self._cancel = async_call_later(self.coordinator.hass, COMMAND_POLL_WINDOW, finish)
+        self._cancel = async_call_later(
+            self.coordinator.hass, COMMAND_POLL_WINDOW, finish
+        )
 
     @callback
     def cancel(self) -> None:

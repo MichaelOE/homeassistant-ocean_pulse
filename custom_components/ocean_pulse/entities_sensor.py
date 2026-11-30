@@ -23,7 +23,7 @@ from homeassistant.const import (
 )
 
 from . import OceanPulseSensorEntityDescription as SensorEntityDesc
-from .const import CHARGING_LAMP_STATES, CHARGING_STATES, CLIMATE_CONTROL_SEAT_HEAT
+from .const import CHARGING_LAMP_STATES, CHARGING_STATES
 
 
 def _trip_value(field: str) -> Callable[[Any], float | None]:
@@ -78,14 +78,14 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     # Battery / Range
     SensorEntityDesc(
         key="SOC",
-        name="HV battery",
+        translation_key="soc",
         device_class=SensorDeviceClass.BATTERY,
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
     ),
     SensorEntityDesc(
         key="SOH",
-        name="HV battery health",
+        translation_key="soh",
         icon="mdi:battery-heart",
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
@@ -93,7 +93,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDesc(
         key="HV_CAP",
-        name="HV battery capacity",
+        translation_key="hv_cap",
         icon="mdi:car-electric",
         device_class=SensorDeviceClass.BATTERY,
         state_class=SensorStateClass.MEASUREMENT,
@@ -101,7 +101,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDesc(
         key="INSTANT_POWER_KW",
-        name="HV battery power",
+        translation_key="instant_power_kw",
         icon="mdi:flash",
         device_class=SensorDeviceClass.POWER,
         native_unit_of_measurement=UnitOfPower.KILO_WATT,
@@ -112,7 +112,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
         key="INSTANT_POWER_KW_CHARGE",
         source_key="INSTANT_POWER_KW",
         value_fn=lambda v: None if v is None else max(v, 0),
-        name="HV battery charge power",
+        translation_key="instant_power_kw_charge",
         icon="mdi:flash",
         device_class=SensorDeviceClass.POWER,
         native_unit_of_measurement=UnitOfPower.KILO_WATT,
@@ -123,7 +123,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
         key="INSTANT_POWER_KW_DISCHARGE",
         source_key="INSTANT_POWER_KW",
         value_fn=lambda v: None if v is None else max(-v, 0),
-        name="HV battery discharge power",
+        translation_key="instant_power_kw_discharge",
         icon="mdi:flash",
         device_class=SensorDeviceClass.POWER,
         native_unit_of_measurement=UnitOfPower.KILO_WATT,
@@ -132,7 +132,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDesc(
         key="RANGE",
-        name="Range",
+        translation_key="range",
         icon="mdi:map-marker-distance",
         device_class=SensorDeviceClass.DISTANCE,
         native_unit_of_measurement=UnitOfLength.KILOMETERS,
@@ -141,7 +141,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDesc(
         key="MILEAGE",
-        name="Odometer",
+        translation_key="mileage",
         icon="mdi:counter",
         device_class=SensorDeviceClass.DISTANCE,
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -150,7 +150,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDesc(
         key="current_trip",
-        name="Current trip",
+        translation_key="current_trip",
         icon="mdi:map-marker-path",
         device_class=SensorDeviceClass.DISTANCE,
         native_unit_of_measurement=UnitOfLength.KILOMETERS,
@@ -163,7 +163,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     SensorEntityDesc(
         key="previous_trip_distance",
         source_key="previous_trip",
-        name="Previous trip distance",
+        translation_key="previous_trip_distance",
         icon="mdi:map-marker-path",
         device_class=SensorDeviceClass.DISTANCE,
         native_unit_of_measurement=UnitOfLength.KILOMETERS,
@@ -174,7 +174,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     SensorEntityDesc(
         key="previous_trip_energy",
         source_key="previous_trip",
-        name="Previous trip energy",
+        translation_key="previous_trip_energy",
         icon="mdi:lightning-bolt",
         # The energy device class does not allow the measurement state class
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
@@ -185,7 +185,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     SensorEntityDesc(
         key="previous_trip_regen",
         source_key="previous_trip",
-        name="Previous trip regeneration",
+        translation_key="previous_trip_regen",
         icon="mdi:battery-charging",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         state_class=SensorStateClass.MEASUREMENT,
@@ -195,7 +195,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     SensorEntityDesc(
         key="previous_trip_efficiency",
         source_key="previous_trip",
-        name="Previous trip efficiency",
+        translation_key="previous_trip_efficiency",
         icon="mdi:leaf",
         device_class=SensorDeviceClass.ENERGY_DISTANCE,
         native_unit_of_measurement=UnitOfEnergyDistance.KM_PER_KILO_WATT_HOUR,
@@ -206,7 +206,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     SensorEntityDesc(
         key="previous_trip_avg_speed",
         source_key="previous_trip",
-        name="Previous trip average speed",
+        translation_key="previous_trip_avg_speed",
         icon="mdi:speedometer-medium",
         device_class=SensorDeviceClass.SPEED,
         native_unit_of_measurement=UnitOfSpeed.KILOMETERS_PER_HOUR,
@@ -217,7 +217,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     SensorEntityDesc(
         key="previous_trip_max_speed",
         source_key="previous_trip",
-        name="Previous trip max speed",
+        translation_key="previous_trip_max_speed",
         icon="mdi:speedometer",
         device_class=SensorDeviceClass.SPEED,
         native_unit_of_measurement=UnitOfSpeed.KILOMETERS_PER_HOUR,
@@ -228,7 +228,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     SensorEntityDesc(
         key="previous_trip_driving_time",
         source_key="previous_trip",
-        name="Previous trip driving time",
+        translation_key="previous_trip_driving_time",
         icon="mdi:timer-outline",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.MILLISECONDS,
@@ -240,7 +240,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     SensorEntityDesc(
         key="previous_trip_parked_time",
         source_key="previous_trip",
-        name="Previous trip parked time",
+        translation_key="previous_trip_parked_time",
         icon="mdi:timer-pause-outline",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.MILLISECONDS,
@@ -252,14 +252,14 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     SensorEntityDesc(
         key="previous_trip_start",
         source_key="previous_trip",
-        name="Previous trip start",
+        translation_key="previous_trip_start",
         icon="mdi:clock-start",
         device_class=SensorDeviceClass.TIMESTAMP,
         value_fn=_trip_started_at,
     ),
     SensorEntityDesc(
         key="BATTERY_12V",
-        name="12V battery voltage",
+        translation_key="battery_12v",
         icon="mdi:car-battery",
         device_class=SensorDeviceClass.VOLTAGE,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
@@ -267,17 +267,9 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
     ),
     # Temperature
-    # SensorEntityDesc(
-    #     key="AMBIENT_TEMP",
-    #     name="Ambient temperature",
-    #     icon="mdi:thermometer",
-    #     device_class=SensorDeviceClass.TEMPERATURE,
-    #     native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-    #     state_class=SensorStateClass.MEASUREMENT,
-    # ),
     SensorEntityDesc(
         key="OUTDOOR_TEMP",
-        name="Outdoor temperature",
+        translation_key="outdoor_temp",
         icon="mdi:thermometer",
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
@@ -285,7 +277,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDesc(
         key="CABIN_TEMP",
-        name="Cabin temperature",
+        translation_key="cabin_temp",
         icon="mdi:thermometer",
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
@@ -293,7 +285,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDesc(
         key="DRIVER_TEMP",
-        name="Driver temp setpoint",
+        translation_key="driver_temp",
         icon="mdi:thermometer",
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
@@ -301,72 +293,39 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDesc(
         key="PASS_TEMP",
-        name="Passenger temp setpoint",
+        translation_key="pass_temp",
         icon="mdi:thermometer",
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         state_class=SensorStateClass.MEASUREMENT,
     ),
-    # Seat heat (int 0-4: 0=Unknown, 1=High, 2=Medium, 3=Low, 4=Off)
-    SensorEntityDesc(
-        key="SEAT_HEAT_DRIVER",
-        name="Seat heat driver",
-        icon="mdi:car-seat-heater",
-        device_class=SensorDeviceClass.ENUM,
-        options=[name for name, _icon in CLIMATE_CONTROL_SEAT_HEAT.values()],
-        value_fn=lambda value: CLIMATE_CONTROL_SEAT_HEAT[value][0],
-    ),
-    SensorEntityDesc(
-        key="SEAT_HEAT_PASSENGER",
-        name="Seat heat passenger",
-        icon="mdi:car-seat-heater",
-        device_class=SensorDeviceClass.ENUM,
-        options=[name for name, _icon in CLIMATE_CONTROL_SEAT_HEAT.values()],
-        value_fn=lambda value: CLIMATE_CONTROL_SEAT_HEAT[value][0],
-    ),
-    SensorEntityDesc(
-        key="SEAT_HEAT_REAR_LEFT",
-        name="Seat heat rear left",
-        icon="mdi:car-seat-heater",
-        device_class=SensorDeviceClass.ENUM,
-        options=[name for name, _icon in CLIMATE_CONTROL_SEAT_HEAT.values()],
-        value_fn=lambda value: CLIMATE_CONTROL_SEAT_HEAT[value][0],
-    ),
-    SensorEntityDesc(
-        key="SEAT_HEAT_REAR_RIGHT",
-        name="Seat heat rear right",
-        icon="mdi:car-seat-heater",
-        device_class=SensorDeviceClass.ENUM,
-        options=[name for name, _icon in CLIMATE_CONTROL_SEAT_HEAT.values()],
-        value_fn=lambda value: CLIMATE_CONTROL_SEAT_HEAT[value][0],
-    ),
     # Climate
     SensorEntityDesc(
         key="CLIMATE_STATE",
-        name="Climate state",
+        translation_key="climate_state",
         icon="mdi:fan",
     ),
     SensorEntityDesc(
         key="AC_STATE",
-        name="Air conditioning state",
+        translation_key="ac_state",
         icon="mdi:air-conditioner",
     ),
     SensorEntityDesc(
         key="FAN_SPEED",
-        name="Fan speed",
+        translation_key="fan_speed",
         icon="mdi:fan",
         state_class=SensorStateClass.MEASUREMENT,
     ),
     SensorEntityDesc(
         key="RECIRCULATION",
-        name="Recirculation",
+        translation_key="recirculation",
         icon="mdi:air-filter",
         device_class=None,
     ),
     # Energy/Charging
     SensorEntityDesc(
         key="CHARGING",
-        name="Charging",
+        translation_key="charging",
         icon="mdi:ev-plug-type2",
         options=list(CHARGING_STATES.values()),
         device_class=SensorDeviceClass.ENUM,
@@ -374,7 +333,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDesc(
         key="AC_CHARGE_LAMP",
-        name="AC charge lamp",
+        translation_key="ac_charge_lamp",
         icon="mdi:ev-plug-type2",
         options=list(CHARGING_LAMP_STATES.values()),
         device_class=SensorDeviceClass.ENUM,
@@ -382,7 +341,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDesc(
         key="DC_CHARGE_LAMP",
-        name="DC charge lamp",
+        translation_key="dc_charge_lamp",
         icon="mdi:ev-plug-ccs2",
         options=list(CHARGING_LAMP_STATES.values()),
         device_class=SensorDeviceClass.ENUM,
@@ -390,24 +349,24 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDesc(
         key="AC_CHARGE_LAMP_COLOR",
-        name="AC charge lamp color",
+        translation_key="ac_charge_lamp_color",
         icon="mdi:ev-plug-type2",
     ),
     SensorEntityDesc(
         key="DC_CHARGE_LAMP_COLOR",
-        name="DC charge lamp color",
+        translation_key="dc_charge_lamp_color",
         icon="mdi:ev-plug-ccs2",
     ),
     # General / System
     SensorEntityDesc(
         key="NETWORK_STATE",
-        name="Network state",
+        translation_key="network_state",
         icon="mdi:network-outline",
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SensorEntityDesc(
         key="CAR_ASLEEP",
-        name="Car sleep state",
+        translation_key="car_asleep",
         icon="mdi:sleep",
         device_class=SensorDeviceClass.ENUM,
         options=["asleep", "awake"],
@@ -418,24 +377,24 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDesc(
         key="POWER_MODE",
-        name="Power mode",
+        translation_key="power_mode",
         icon="mdi:power",
     ),
     SensorEntityDesc(
         key="installed_version",
-        name="Firmware version",
+        translation_key="installed_version",
         icon="mdi:car-info",
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SensorEntityDesc(
         key="installed_build",
-        name="Firmware build",
+        translation_key="installed_build",
         icon="mdi:car-info",
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SensorEntityDesc(
-        key="last_update",
-        name="Last updated",
+        key="device_last_update",
+        translation_key="device_last_update",
         icon="mdi:clock-check-outline",
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -443,7 +402,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDesc(
         key="LAST_PARKED_POLL_AT",
-        name="Last parked poll",
+        translation_key="last_parked_poll_at",
         icon="mdi:clock-outline",
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -451,7 +410,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDesc(
         key="PARKED_POLL_INTERVAL_S",
-        name="Parked poll interval",
+        translation_key="parked_poll_interval_s",
         icon="mdi:timer-outline",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.SECONDS,
@@ -460,7 +419,7 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDesc(
         key="device_name",
-        name="Device name",
+        translation_key="device_name",
         icon="mdi:car-info",
         device_class=None,
         entity_category=EntityCategory.DIAGNOSTIC,

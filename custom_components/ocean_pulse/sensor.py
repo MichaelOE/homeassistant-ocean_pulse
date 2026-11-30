@@ -41,7 +41,6 @@ class OceanPulseSensor(OceanPulseBaseEntity, CoordinatorEntity, SensorEntity):
         self.vin = coordinator.vin
         self.entity_description = sensor
         self._attr_unique_id = f"{coordinator.vin}_{sensor.key}"
-        self._attr_name = sensor.name
 
     @property
     def _data_key(self) -> str:
@@ -89,9 +88,18 @@ async def async_setup_entry(
     )
     async_add_entities(entities)
 
-    # Remove latitude and longitude sensors from the entity registry if they exist
+    # Remove entities that are no longer provided
     ent_reg = entity_registry.async_get(hass)
-    for key in ("lat", "lon", "AMBIENT_TEMP"):
+    for key in (
+        "lat",
+        "lon",
+        "AMBIENT_TEMP",
+        "last_update",
+        "SEAT_HEAT_DRIVER",
+        "SEAT_HEAT_PASSENGER",
+        "SEAT_HEAT_REAR_LEFT",
+        "SEAT_HEAT_REAR_RIGHT",
+    ):
         if entity_id := ent_reg.async_get_entity_id(
             "sensor", DOMAIN, f"{coordinator.vin}_{key}"
         ):
