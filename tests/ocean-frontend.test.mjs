@@ -135,6 +135,7 @@ function commandCard() {
     id() {
       return "button.renamed";
     },
+    requestCommandApproval: async (label) => sandbox.window.confirm(label),
     _hass: {
       states: { "button.renamed": { state: "unknown" } },
       callService: async () => {},
@@ -518,7 +519,10 @@ test("lock feedback starts before service response and waits for new target tele
       OceanControlCentre.prototype[method].call(c, ...args);
   c.render = () => c.syncLockRequest();
   sandbox.window.confirm = () => true;
+  let submitted;
+  const started = new Promise(resolve => submitted = resolve);
   c._hass.callService = () => {
+    submitted();
     assert.deepEqual(flashes, [2]);
     assert.equal(c.lockPending.expected, 1);
     return new Promise((resolve) => (done = resolve));
@@ -530,6 +534,7 @@ test("lock feedback starts before service response and waits for new target tele
     "Unlock",
     "press",
   );
+  await started;
   assert.equal(c.lockPending.expected, 1);
   done();
   await request;
@@ -685,4 +690,35 @@ test("climate summary shows reported On/Off and links to Climate", () => {
       ),
     );
   }
+});
+
+test("pending approval blocks duplicate commands and stale approval cannot target another vehicle", async () => {
+  const c = commandCard();
+  let approve;
+  let calls = 0;
+  c.requestCommandApproval = () =>
+    new Promise((resolve) => (approve = resolve));
+  c._hass.callService = async () => {
+    calls++;
+  };
+  const pending = OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "doors_unlock",
+    "Unlock",
+    "press",
+  );
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "doors_unlock",
+    "Unlock",
+    "press",
+  );
+  assert.equal(calls, 0);
+  c.device = "another-vehicle";
+  approve(true);
+  await pending;
+  assert.equal(calls, 0);
+  assert.equal(c.approvalPending, false);
 });

@@ -848,11 +848,33 @@ try {
     "Scroll position survives repeated telemetry updates",
   );
   assert.equal(await card.locator(".soc").textContent(), "78");
-  live.once("dialog", (d) => d.dismiss());
   await card.getByRole("button", { name: "Unlock", exact: true }).click();
+  await live
+    .getByRole("dialog", { name: "Send vehicle command" })
+    .getByLabel("Don't show this again", { exact: true })
+    .check();
+  await live
+    .getByRole("dialog", { name: "Send vehicle command" })
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
   assert.equal(await live.evaluate(() => window.serviceCalls.length), 0);
-  live.once("dialog", (d) => d.accept());
   await card.getByRole("button", { name: "Unlock", exact: true }).click();
+  assert.equal(
+    await live
+      .getByRole("dialog", { name: "Send vehicle command" })
+      .getByLabel("Don't show this again", { exact: true })
+      .isChecked(),
+    false,
+    "Cancelling does not remember the opt-out",
+  );
+  await live
+    .getByRole("dialog", { name: "Send vehicle command" })
+    .getByLabel("Don't show this again", { exact: true })
+    .check();
+  await live
+    .getByRole("dialog", { name: "Send vehicle command" })
+    .getByRole("button", { name: "Send command", exact: true })
+    .click();
   await card
     .getByText("Command submitted. Check vehicle telemetry for confirmation.")
     .waitFor();
@@ -905,6 +927,104 @@ try {
   assert.equal(
     await card.getByRole("button", { name: "Unlock", exact: true }).count(),
     0,
+  );
+  // Remembered opt-out survives rebuilding the card; settings restores it.
+  await live.evaluate(() => {
+    const c = document.querySelector("#card");
+    c.setConfig(c.rawConfig);
+    c.hass = window.mockHass;
+  });
+  await card.getByRole("button", { name: "Lock", exact: true }).click();
+  assert.equal(
+    await live.getByRole("dialog", { name: "Send vehicle command" }).count(),
+    0,
+  );
+  assert.equal(await live.evaluate(() => window.serviceCalls.length), 2);
+  await live.evaluate(() => {
+    const c = document.querySelector("#card"),
+      id = c.id("binary_sensor", "LOCK_STATUS");
+    window.mockHass.states[id] = {
+      ...window.mockHass.states[id],
+      state: "off",
+      last_updated: "opt-out-confirmed",
+    };
+    c.hass = window.mockHass;
+    const editor = document.createElement("ocean-control-centre-editor");
+    editor.id = "approval-settings-test";
+    editor.setConfig(c.rawConfig);
+    editor.hass = window.mockHass;
+    editor.addEventListener("config-changed", (e) => {
+      c.setConfig(e.detail.config);
+      c.hass = window.mockHass;
+    });
+    document.body.append(editor);
+  });
+  const settings = live.locator("#approval-settings-test");
+  assert.equal(
+    await settings
+      .getByLabel("Confirm vehicle commands", { exact: true })
+      .isChecked(),
+    false,
+  );
+  await settings
+    .getByLabel("Confirm vehicle commands", { exact: true })
+    .check();
+  await card.getByRole("button", { name: "Unlock", exact: true }).click();
+  await live
+    .getByRole("dialog", { name: "Send vehicle command" })
+    .press("Escape");
+  assert.equal(
+    await live.evaluate(() => window.serviceCalls.length),
+    2,
+    "Escape never sends a command",
+  );
+  await settings
+    .getByLabel("Confirm vehicle commands", { exact: true })
+    .uncheck();
+  await card.getByRole("button", { name: "Unlock", exact: true }).click();
+  assert.equal(
+    await live.getByRole("dialog", { name: "Send vehicle command" }).count(),
+    0,
+  );
+  assert.equal(await live.evaluate(() => window.serviceCalls.length), 3);
+  await live.evaluate(() => {
+    const c = document.querySelector("#card"),
+      id = c.id("binary_sensor", "LOCK_STATUS");
+    window.mockHass.states[id] = {
+      ...window.mockHass.states[id],
+      state: "on",
+      last_updated: "settings-off-confirmed",
+    };
+    c.hass = window.mockHass;
+  });
+  await settings
+    .getByLabel("Confirm vehicle commands", { exact: true })
+    .check();
+  await card.getByRole("button", { name: "Lock", exact: true }).click();
+  await live.evaluate(() => {
+    const c = document.querySelector("#card");
+    c.hass = { ...window.mockHass };
+  });
+  assert.equal(
+    await live
+      .getByRole("dialog", { name: "Send vehicle command" })
+      .isVisible(),
+    true,
+    "Telemetry cannot discard the approval dialog",
+  );
+  await live.evaluate(() => {
+    const c = document.querySelector("#card");
+    c.setConfig({ ...c.rawConfig, device_id: "b" });
+    c.hass = window.mockHass;
+  });
+  assert.equal(
+    await live.getByRole("dialog", { name: "Send vehicle command" }).count(),
+    0,
+  );
+  assert.equal(
+    await live.evaluate(() => window.serviceCalls.length),
+    3,
+    "Vehicle change cancels the pending approval",
   );
   // Switching vehicles clears the old vehicle's history and map permission.
   await card.locator("#vehicle").selectOption("b");

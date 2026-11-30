@@ -8,7 +8,7 @@ Preserve existing pairing/config entries, credentials, token rotation, coordinat
 
 ## Dashboard changes
 
-Frontend files are in custom_components/ocean_pulse/frontend/. Prefer existing SVG/icon conventions and HA theme variables; keep renderer/model assets local and retain all licences/attribution. Do not add external CDNs or a second API client/polling loop. The card reads HA state and uses only supported, exactly resolved existing entity services. Keep explicit command confirmation, pending-state timeouts, unavailable/unknown handling and demo isolation.
+Frontend files are in custom_components/ocean_pulse/frontend/. Prefer existing SVG/icon conventions and HA theme variables; keep renderer/model assets local and retain all licences/attribution. Do not add external CDNs or a second API client/polling loop. The card reads HA state and uses only supported, exactly resolved existing entity services. Keep command confirmation enabled by default, honour the user’s explicit opt-out/restore setting, and preserve pending-state timeouts, unavailable/unknown handling and demo isolation.
 
 State updates must preserve the native map/renderer DOM, map camera, focus and page scroll. Keep measured masonry spans during updates, and do not accumulate event listeners on reused buttons. Cover regressions with meaningful browser checks. Maintain responsive independent columns, single-column mobile order, driving-position seat placement and accessible button names.
 
