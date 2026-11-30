@@ -7,7 +7,7 @@ import subprocess
 import sys
 import types
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock, patch
 from zipfile import ZipFile
 
 ROOT = Path(__file__).parents[1]
@@ -65,6 +65,7 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(args[0][0], "/ocean_control_centre")
         self.assertIn("custom_components/ocean_control_centre/frontend", args[0][1])
         hass.http.async_register_static_paths.assert_awaited_once()
+        self.assertEqual(len(hass.callbacks), 1)
         self.assertTrue(await init.async_unload_entry(hass, entry))
         self.assertEqual(hass.data["ocean_pulse"], snapshot)
 
@@ -85,6 +86,31 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(manifest["requirements"], [])
         self.assertFalse((COMPONENT / "api.py").exists())
         self.assertFalse((ROOT / "custom_components/ocean_pulse").exists())
+
+    async def test_resource_registration_precedes_dashboard_creation(self):
+        order = []
+        async def resource(hass):
+            order.append("resource")
+        async def dashboard(hass, entry):
+            order.append("dashboard")
+        fake = types.ModuleType(PACKAGE + ".dashboard_setup")
+        fake.async_ensure_dashboard = dashboard
+        hass = types.SimpleNamespace(data={"ocean_pulse": {"pairing": "existing"}})
+        entry = types.SimpleNamespace(data={})
+        with patch.object(init, "async_register_resource", side_effect=resource), patch.dict(sys.modules, {fake.__name__: fake}):
+            await init._async_initialize_ui(hass, entry=entry)
+        self.assertEqual(order, ["resource", "dashboard"])
+        self.assertEqual(hass.data["ocean_pulse"], {"pairing": "existing"})
+
+    async def test_unload_cancels_deferred_setup_without_removing_dashboard(self):
+        cancel = Mock()
+        hass = types.SimpleNamespace(data={}, callbacks=[], http=types.SimpleNamespace(async_register_static_paths=AsyncMock()))
+        entry = types.SimpleNamespace(entry_id="separate", data={"dashboard_id": "existing-ui"})
+        with patch.object(init, "async_at_started", return_value=cancel):
+            await init.async_setup_entry(hass, entry)
+            await init.async_unload_entry(hass, entry)
+        cancel.assert_called_once()
+        self.assertEqual(entry.data, {"dashboard_id": "existing-ui"})
 
     async def test_distribution_cannot_overwrite_original_component(self):
         subprocess.run([sys.executable, str(ROOT / "scripts/package.py")], check=True, capture_output=True)

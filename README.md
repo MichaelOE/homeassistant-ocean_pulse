@@ -1,5 +1,7 @@
 # Ocean Control Centre
 
+b9 creates a complete **Ocean** dashboard in the Home Assistant sidebar, with the live Ocean Control Centre card already installed in a full-width view.
+
 A separate Home Assistant dashboard integration for an **existing Ocean Pulse installation**. Install this alongside Ocean Pulse: it does not replace `custom_components/ocean_pulse`, create another vehicle pairing, redeem pairing codes, store cloud credentials or start another polling loop.
 
 The dashboard reads the states already exposed by Ocean Pulse. Optional remote actions use its existing HA buttons/switches and require confirmation. Controls are disabled by default.
@@ -8,10 +10,14 @@ The dashboard reads the states already exposed by Ocean Pulse. Optional remote a
 
 1. Leave your existing Ocean Pulse integration installed and paired.
 2. In **Settings → Marketplace → Add from link**, add `https://github.com/jdebardi/homeassistant-ocean_pulse`.
-3. In your fork’s existing Marketplace entry, use **Menu → Include pre-releases**, then **Menu → Install another version → Version** and select `v1.2.6b8`. This tag comes from the temporary `test/ocean-control-centre-isolated` branch and changes only the test package’s domain. The original main and feature branches are unchanged. The selected package is named Ocean Control Centre; stop if the dialog still reports an `ocean_pulse` ownership conflict.
+3. In your fork’s existing Marketplace entry, use **Menu → Include pre-releases**, then **Menu → Install another version → Version** and select `v1.2.6b9`. This tag comes from the temporary `test/ocean-control-centre-isolated` branch and changes only the test package’s domain. The original main and feature branches are unchanged. The selected package is named Ocean Control Centre; stop if the dialog still reports an `ocean_pulse` ownership conflict.
 4. Install and restart Home Assistant.
 5. In **Settings → Devices & services → Add integration**, choose **Ocean Control Centre** and confirm. This setup asks for no pairing code, VIN or cloud account.
-6. In storage-managed dashboards, the module resource `/ocean_control_centre/ocean-control-centre.js` is registered automatically. Refresh the browser, add the **Ocean Control Centre** card and select your existing vehicle. Disable demo mode and initially leave remote commands disabled.
+6. Refresh the browser and open **Ocean** in the sidebar. The complete dashboard and module resource are created automatically; the card discovers your existing Ocean Pulse vehicle. Demo mode and remote commands are off. Use the card editor to select a vehicle if you have more than one.
+
+**Updating from b8:** install b9 and restart Home Assistant. Your existing Ocean Control Centre setup creates the dashboard automatically; there is no need to remove or add the integration again.
+
+The dashboard is a normal editable Home Assistant dashboard. Your changes survive restarts; an intentionally deleted dashboard stays deleted. An occupied dashboard address is left alone and a free address is used. Automatic creation uses HA’s existing dashboard collection and falls back to manual setup if a future HA version changes that interface. On those versions, add a dashboard and use the card configuration below.
 
 For HACS, add this repository as an **Integration** custom repository. The only integration folder is `custom_components/ocean_control_centre`. Its domain differs from Ocean Pulse, so Marketplace ownership does not collide.
 
@@ -43,7 +49,7 @@ Vehicle pairing and telemetry remain owned by the existing Ocean Pulse integrati
 
 ## Removal
 
-Remove the Ocean Control Centre card and its module resource, remove its independent HA config entry, then uninstall **Ocean Control Centre** from Marketplace. Leave **Ocean Pulse** installed. The separate package has no vehicle pairing to delete and does not implement any removal operation against Ocean Pulse.
+Remove the Ocean dashboard (and any other Ocean Control Centre cards) and its module resource, remove its independent HA config entry, then uninstall **Ocean Control Centre** from Marketplace. Leave **Ocean Pulse** installed. The separate package has no vehicle pairing to delete and does not implement any removal operation against Ocean Pulse.
 
 ## Preview and development
 

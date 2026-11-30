@@ -5,7 +5,6 @@ from pathlib import Path
 
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.start import async_at_started
 
 from .const import DOMAIN
 
@@ -42,7 +41,7 @@ async def async_register_resource(hass: HomeAssistant) -> None:
 
 
 async def async_register_frontend(hass: HomeAssistant) -> None:
-    """Expose bundled assets once and register after HA finishes starting."""
+    """Expose bundled assets once; entry setup schedules UI registration."""
     lock = hass.data.setdefault(_LOCK, asyncio.Lock())
     async with lock:
         if hass.data.get(_REGISTERED):
@@ -51,4 +50,3 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
             [StaticPathConfig(FRONTEND_URL, str(Path(__file__).parent / "frontend"), False)]
         )
         hass.data[_REGISTERED] = True
-        async_at_started(hass, async_register_resource)

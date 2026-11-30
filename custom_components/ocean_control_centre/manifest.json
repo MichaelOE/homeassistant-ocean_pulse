@@ -9,12 +9,13 @@
   ],
   "config_flow": true,
   "dependencies": [
-    "http"
+    "http",
+    "lovelace"
   ],
   "documentation": "https://github.com/jdebardi/homeassistant-ocean_pulse/tree/test/ocean-control-centre-isolated",
   "integration_type": "service",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/jdebardi/homeassistant-ocean_pulse/issues",
   "requirements": [],
-  "version": "1.2.6b8"
+  "version": "1.2.6b9"
 }
