@@ -1,5 +1,7 @@
 """Ocean Pulse component selects."""
 
+from __future__ import annotations
+
 import logging
 from typing import Any
 
@@ -82,15 +84,23 @@ class OceanPulseSelect(OceanPulseBaseEntity, SelectEntity):
         desc = self.entity_description
         return desc.levels.get(self.coordinator.data.get(desc.state_key))
 
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {
+            "command_pending": self._optimistic_option is not None,
+            "reported_state": self._reported_option(),
+        }
+
     @callback
     def _handle_coordinator_update(self) -> None:
         """Drop the optimistic option once the car reports the requested level."""
         if (
-            self._optimistic_option is not None
+            self.available
+            and self._optimistic_option is not None
             and self._reported_option() == self._optimistic_option
         ):
             self._optimistic_option = None
-            self.coordinator.async_end_command_polling()
+            self.coordinator.async_end_command_polling(self.entity_description.key)
 
         super()._handle_coordinator_update()
 
@@ -104,7 +114,7 @@ class OceanPulseSelect(OceanPulseBaseEntity, SelectEntity):
         # Takes a few polls to report the new level, so stop the select snapping back
         self._optimistic_option = option
         self.async_write_ha_state()
-        self.coordinator.async_begin_command_polling()
+        self.coordinator.async_begin_command_polling(self.entity_description.key)
         await self.coordinator.async_request_refresh()
 
 
@@ -161,16 +171,23 @@ class OceanPulseClimateSelect(OceanPulseBaseEntity, SelectEntity):
 
         return options
 
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {
+            "command_pending": self._pending_option is not None,
+            "reported_state": CLIMATE_ON if self._is_running() else CLIMATE_OFF,
+        }
+
     @callback
     def _handle_coordinator_update(self) -> None:
         """Confirm the requested option, or follow climate stopping by itself."""
         running = self._is_running()
 
         if self._pending_option is not None:
-            if running == (self._pending_option != CLIMATE_OFF):
+            if self.available and running == (self._pending_option != CLIMATE_OFF):
                 self._running_option = self._pending_option if running else None
                 self._pending_option = None
-                self.coordinator.async_end_command_polling()
+                self.coordinator.async_end_command_polling(self.entity_description.key)
         elif not running:
             self._running_option = None
 
@@ -194,7 +211,7 @@ class OceanPulseClimateSelect(OceanPulseBaseEntity, SelectEntity):
         # The car can take a few polls to report the change, so stop the select snapping back
         self._pending_option = option
         self.async_write_ha_state()
-        self.coordinator.async_begin_command_polling()
+        self.coordinator.async_begin_command_polling(self.entity_description.key)
         await self.coordinator.async_request_refresh()
 
 

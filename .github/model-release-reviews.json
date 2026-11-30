@@ -1,0 +1,9 @@
+{
+  "repository": "jdebardi/fisker-ocean-3d-model",
+  "reviews": {
+    "v3.1.0": {
+      "decision": "adopted",
+      "note": "Bundled v3.1.0; all seven window translations and morphs supported. Live status binding awaits integration entities."
+    }
+  }
+}
