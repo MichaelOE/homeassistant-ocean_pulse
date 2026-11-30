@@ -960,6 +960,7 @@ class OceanControlCentre extends HTMLElement {
   }
   summaryStatuses() {
     const lock = flagValue(this.state("LOCK_STATUS"));
+    const climate = flagValue(this.state("CLIMATE_ON"));
     const locationState = this.state("device_location");
     const presence =
       missing(locationState) || String(locationState.state).trim() === ""
@@ -973,7 +974,7 @@ class OceanControlCentre extends HTMLElement {
       charge,
     );
     const badge = (key, icon, label, title, target, tone = "") =>
-      `<button class="summary-status ${tone} ${key === "security" && this.lockPending ? "is-pending" : ""}" ${key === "security" && this.lockPending ? 'aria-busy="true"' : ""} data-nav="${target}" data-control="nav-${key}" aria-label="${title}" title="${esc(label)}">${controlIcon(icon)}<span>${esc(label)}</span></button>`;
+      `<button class="summary-status ${tone} ${key === "security" && this.lockPending ? "is-pending" : ""}" ${key === "security" && this.lockPending ? 'aria-busy="true"' : ""} data-nav="${target}" data-control="nav-${key}" aria-label="${title}" title="${esc(key === "climate" ? "Climate " + label : label)}">${controlIcon(icon)}<span>${esc(label)}</span></button>`;
     return (
       badge(
         "security",
@@ -1021,6 +1022,14 @@ class OceanControlCentre extends HTMLElement {
         "View vehicle location",
         "location",
         presence === "Home" ? "is-secure" : "",
+      ) +
+      badge(
+        "climate",
+        climate === null ? "unknown" : "fan",
+        climate === null ? "Unknown" : climate ? "On" : "Off",
+        "View climate details",
+        "climate",
+        climate === 1 ? "is-active" : "",
       )
     );
   }

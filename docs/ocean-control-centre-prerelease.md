@@ -39,3 +39,5 @@ The standalone demo has an HA layout preview at `demo.html?ha=1`, which replaces
 - Added a Home/Away/Unknown summary icon from the existing device tracker state, linking to the Location section. Named zones outside Home count as Away; unavailable tracker states remain Unknown. Jumping to a hidden Location section reveals it without enabling external map tiles automatically.
 
 - Front seat buttons and climate indicators follow driving position consistently: RHD passenger left/driver right, LHD driver left/passenger right. On phones the two seat controls stay together on one row.
+
+- Climate On/Off/Unknown joins the compact summary indicators and navigates to the Climate card. Five indicators fit alongside battery percentage, with tighter spacing on narrow phones.

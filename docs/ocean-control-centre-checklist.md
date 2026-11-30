@@ -129,3 +129,5 @@ Final screenshot QA refinement: corrected heated-seat icon colour specificity so
 ## RHD/LHD seat control placement
 
 - Top seat controls now follow the same RHD/LHD ordering as climate indicators. On phones, the seat controls are explicitly paired on one row, with boot/steering occupying the preceding row. Browser checks cover both driving positions at all three viewport widths. Final b7 verification and publication pending.
+
+- Climate On/Off/Unknown joins the compact summary indicators and navigates to the Climate card. Five indicators fit alongside battery percentage, with tighter spacing on narrow phones.

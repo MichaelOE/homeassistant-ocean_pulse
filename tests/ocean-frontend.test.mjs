@@ -470,7 +470,7 @@ test("summary icons preserve unknown state and charging navigates to energy", ()
     state: () => null,
     value: () => "—",
   });
-  assert.equal((html.match(/data-symbol="unknown"/g) || []).length, 4);
+  assert.equal((html.match(/data-symbol="unknown"/g) || []).length, 5);
   assert.doesNotMatch(html, /is-secure|is-active|is-alert/);
   assert.match(html, /data-nav="energy" data-control="nav-charging"/);
 });
@@ -658,6 +658,28 @@ test("presence summary uses tracker home/away/unknown state and navigates to Loc
       html,
       new RegExp(
         'data-nav="location" data-control="nav-location"[^>]*aria-label="View vehicle location"[^>]*title="' +
+          label +
+          '"',
+      ),
+    );
+  }
+});
+
+test("climate summary shows reported On/Off and links to Climate", () => {
+  for (const [state, label] of [
+    ["on", "On"],
+    ["off", "Off"],
+    ["unavailable", "Unknown"],
+  ]) {
+    const c = {
+      state: (key) => (key === "CLIMATE_ON" ? { state } : null),
+      value: () => "—",
+    };
+    const html = OceanControlCentre.prototype.summaryStatuses.call(c);
+    assert.match(
+      html,
+      new RegExp(
+        'data-nav="climate" data-control="nav-climate"[^>]*title="Climate ' +
           label +
           '"',
       ),
