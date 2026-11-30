@@ -66,7 +66,7 @@ The first new build (46337179818) failed because Playwright 1.58.2 does not supp
 - Boot activation uses the existing integration button; its action label follows reported open/closed telemetry. Synthetic activation toggles the demo in both directions. Unknown boot state is labelled Activate boot.
 - Matching local SVG icons and one uniform button grid across climate, lock, boot, both front seats and steering heating; equal dimensions checked at desktop/tablet/mobile widths.
 - Ordinary wheel input scrolls the dashboard instead of zooming. Trackpad Ctrl+wheel pinch and touchscreen pinch remain available, plus accessible keyboard zoom. Middle-button dolly is disabled. Caption now says pinch to zoom.
-- Final combined iteration verification: pending Actions.
+- Combined interaction revision passed Actions build 46339577073 and validation 46339577085. The subsequent visual revision below includes and rechecks these interactions.
 
 ## Visual Climate and Security panels
 
@@ -74,4 +74,6 @@ The first new build (46337179818) failed because Playwright 1.58.2 does not supp
 - Security is a vehicle diagram with positioned individual door status, lock indicator and boot readout. Missing telemetry is explicitly Unknown and stays grey; status readouts open the corresponding HA entity details.
 - Boot action/status artwork now uses a side view with a raised tailgate.
 - HVAC symbols use familiar automotive conventions: fan, snowflake, thermometer, recirculation, heated seat/steering wheel, curved windscreen defrost and rectangular rear-window defrost. Reference terminology: [ISO 2575](https://www.iso.org/standard/68409.html) and [ISO 7000](https://www.iso.org/standard/78717.html). The small SVG UI drawings are independently drawn; no ISO master artwork is bundled or conformance certification claimed.
-- Verification: pending final browser and Actions checks for the combined visual revision.
+- Verified implementation 012e84b: [development build 46340793439](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46340793439) passed all unit/browser/build/packaging steps; [validation 46340793503](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46340793503) passed HACS and Hassfest. Fifteen frontend unit tests and four registration tests pass. Desktop/tablet/mobile browser tests cover the visual panels, unknowns, navigation, dynamic actions, button dimensions/icons and wheel-versus-pinch behavior.
+
+Downloaded the exact successful visual-revision CI packages and screenshots, verified both artifact SHA-256 digests and inner ZIP checksums/integrity, and updated the output packages and local extracted preview. Local emulated two-finger touchscreen pinch also passed; this is not a physical-device benchmark. The working integration is untouched and no real vehicle command was sent.
