@@ -23,4 +23,8 @@ Live cog dispatches HA’s native ll-edit-card event at the containing card’s 
 
 Recorder charts have numbered scales, units, first/last timestamps, a series key, latest/minimum/maximum values and unavailable-data gaps. Map opt-in persists locally per dashboard/vehicle and its native name label shows a car symbol plus the full vehicle name. Desktop cards retain configured DOM order and span natural height in independent columns; ResizeObserver tracks resizing and async content. Mobile uses one column.
 
-b10 validation/publication pending.
+[b10 validation/publication run 46357583159](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46357583159) passed HACS, Hassfest, 24 frontend unit tests, 18 Python tests and the expanded desktop/tablet/mobile browser suite. Focused live-card browser checks also passed for the native cog event/path, map preference after rebuild, full vehicle label and vehicle switching. Earlier b10 run 46357209812 was correctly blocked by a test fixture that forgot to reselect one of two simulated vehicles; corrected before publication.
+
+[v1.2.6b10](https://github.com/jdebardi/homeassistant-ocean_pulse/releases/tag/v1.2.6b10) is published from ccf312f. Release asset digests, inner SHA256SUMS, archive integrity, manifest domain/version and byte-identical final frontend sources were checked. ZIP SHA256: af319a3e514c809cba305182508c8f849f1b0c07806c1a216196f9bbabf44e02.
+
+Each energy graph now encloses its own title, scale, time labels and legend in a bordered panel. The open preview was switched to http://127.0.0.1:8766/demo.html?ha=1 and refreshed after this change; four bordered graph panels were observed. Saved preview files and independent package outputs were updated. No b10 update, HA restart or real vehicle command was performed. Native HA editor integration is checked against current frontend source and a synthetic browser stand-in; actual installed b10 use awaits the user's test.
