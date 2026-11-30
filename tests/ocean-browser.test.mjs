@@ -1,6 +1,31 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
+async function freshVehicleFrame(page, card) {
+  await card.locator("canvas").scrollIntoViewIfNeeded();
+  const after = await page.evaluate(() => performance.now());
+  await page.waitForFunction((after) => {
+    const t = document.querySelector("#card").twin;
+    return t?.visible && t.renderedAt > after;
+  }, after);
+}
+async function checkSeatColours(card) {
+  const seats = await card
+    .locator(".climate .seat")
+    .evaluateAll((seats) =>
+      seats.map((s) => ({
+        active: s.classList.contains("heated"),
+        colour: getComputedStyle(s.querySelector(".seat-readout .action-icon"))
+          .color,
+      })),
+    );
+  for (const seat of seats)
+    assert.equal(
+      seat.colour === "rgb(220, 156, 81)",
+      seat.active,
+      "Only reported active seat heaters use the warm icon colour",
+    );
+}
 const browser = await chromium.launch({
   headless: true,
   args: [
@@ -44,7 +69,7 @@ try {
       ),
       true,
     );
-    await card.locator("canvas").scrollIntoViewIfNeeded();
+    await freshVehicleFrame(page, card);
     await page.screenshot({
       path: "test-results/demo-" + viewport.width + ".png",
       fullPage: true,
@@ -58,6 +83,7 @@ try {
     );
     assert.equal(await card.locator(".chart svg").count(), 4);
     assert.equal(await card.locator(".demo-map").count(), 1);
+    await checkSeatColours(card);
     assert.equal(
       await card.locator(".climate .metrics, .security .metrics").count(),
       0,
@@ -281,6 +307,13 @@ try {
       .click();
     await page.getByRole("button", { name: "Switch light / dark" }).click();
     await page.getByRole("button", { name: "Close demo settings" }).click();
+    await checkSeatColours(card);
+    await freshVehicleFrame(page, card);
+    await card
+      .locator("canvas")
+      .screenshot({
+        path: "test-results/vehicle-light-" + viewport.width + ".png",
+      });
     await page.screenshot({
       path: "test-results/demo-light-" + viewport.width + ".png",
       fullPage: true,
