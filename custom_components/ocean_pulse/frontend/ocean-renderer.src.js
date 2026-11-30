@@ -156,6 +156,17 @@ export class OceanRenderer {
     const changed =
       values.colour !== this.values.colour ||
       values.wheel !== this.values.wheel;
+    const previousLock = this.values.handles;
+    if (
+      [0, 1].includes(previousLock) &&
+      [0, 1].includes(values.handles) &&
+      previousLock !== values.handles
+    ) {
+      this.lockFlash = {
+        start: performance.now(),
+        count: values.handles === 1 ? 2 : 1,
+      };
+    }
     this.values = values;
     if (changed && this.asset) this.applyAppearance();
   }
@@ -285,6 +296,12 @@ export class OceanRenderer {
         m.emissiveIntensity = intensity;
       }
     };
+    let lockFlashOn = false;
+    if (this.lockFlash) {
+      const elapsed = t - this.lockFlash.start;
+      if (elapsed >= this.lockFlash.count * 440) this.lockFlash = null;
+      else lockFlashOn = elapsed >= 0 && elapsed % 440 < 220;
+    }
     const high = v.headlights === "HIGH",
       dip = high || v.headlights === "DIPPED",
       phase = ((t / 1000) * 1.4) % 1 < 0.5;
@@ -307,9 +324,10 @@ export class OceanRenderer {
       emission(
         "Mat_Indicator_" + side,
         [1, 0.025, 0.001],
-        phase &&
-          (v.hazards === true ||
-            (side === "L" ? v.leftIndicator : v.rightIndicator) === true)
+        lockFlashOn ||
+          (phase &&
+            (v.hazards === true ||
+              (side === "L" ? v.leftIndicator : v.rightIndicator) === true))
           ? 4
           : 0,
       );

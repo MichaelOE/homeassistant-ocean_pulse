@@ -105,3 +105,5 @@ Final screenshot QA refinement: corrected heated-seat icon colour specificity so
 - Up/down arrows at each section’s bottom-right reorder visible sections immediately. Boundary buttons are disabled. Layout is saved locally per browser/dashboard/configured vehicle/editor order, with session behavior if storage is unavailable. Shared order remains configurable in the HA editor.
 - HA layout preview hides standalone demo settings and preserves a synthetic-data label. No real vehicle commands or HA instance changes were made.
 - Local live reorder persistence/browser checks passed at desktop/tablet/mobile sizes; 18 frontend unit tests passed. Reorder controls are compact 24px arrows positioned in the existing card corner. The HA layout preview exposes the actual custom card editor through a settings cog, with simulation controls hidden. Final CI and v1.2.6b3 publication are pending.
+
+- Model visual feedback: confirmed known-state unlock transitions flash both indicator materials twice; locking flashes once. Initial/unknown states do not trigger feedback, and no vehicle hazard command is sent.

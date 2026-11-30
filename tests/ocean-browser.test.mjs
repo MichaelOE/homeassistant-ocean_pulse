@@ -77,6 +77,34 @@ try {
       ),
       true,
     );
+    assert.equal(
+      await page.evaluate(() => {
+        const twin = document.querySelector("#card").twin;
+        const signal = (time) => {
+          twin.applySignals(time, 0);
+          return [...twin.materials.get("Mat_Indicator_L")][0]
+            .emissiveIntensity;
+        };
+        const values = { ...twin.values, handles: 0 };
+        twin.update(values);
+        twin.lockFlash = null;
+        twin.update({ ...values, handles: 1 });
+        let start = twin.lockFlash.start;
+        const unlock = [50, 300, 490, 750, 950].map((ms) => signal(start + ms));
+        twin.update(values);
+        start = twin.lockFlash.start;
+        const lock = [50, 300, 490].map((ms) => signal(start + ms));
+        twin.update({ ...values, handles: null });
+        twin.update(values);
+        return (
+          JSON.stringify(unlock) === JSON.stringify([4, 0, 4, 0, 0]) &&
+          JSON.stringify(lock) === JSON.stringify([4, 0, 0]) &&
+          twin.lockFlash === null
+        );
+      }),
+      true,
+      "Two unlock flashes, one lock flash, no animation inferred from unknown state",
+    );
     await freshVehicleFrame(page, card);
     await page.screenshot({
       path: "test-results/demo-" + viewport.width + ".png",
