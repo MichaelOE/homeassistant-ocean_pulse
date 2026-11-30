@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ocean Control Centre — demo</title>
+<style>
+:root{color-scheme:dark;--primary-text-color:#edf2f7;--secondary-text-color:#9aa8b6;--card-background-color:#17212c;--secondary-background-color:#243242;--divider-color:#394958}
+body{margin:0;background:#101820;color:var(--primary-text-color);font:15px system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:16px}ha-card{display:block}header{margin-bottom:16px}header h1{margin:0;font-size:22px}header p{color:var(--secondary-text-color)}details{margin-bottom:16px}summary{cursor:pointer;padding:10px 0}footer{font-size:12px;color:var(--secondary-text-color);margin-top:20px}a{color:#9bd9ff}ocean-control-centre{display:block}
+</style></head><body><main><header><h1>Ocean Control Centre</h1><p>Standalone development preview · synthetic data only · no vehicle connection</p></header>
+<details><summary>Vehicle configuration</summary><ocean-control-centre-editor id="editor"></ocean-control-centre-editor></details>
+<ocean-control-centre id="card"></ocean-control-centre>
+<footer><a href="./ASSET-NOTICES.md">Model attribution and licence notices</a></footer></main>
+<script type="module">
+import './ocean-control-centre.js';
+const config={type:'custom:ocean-control-centre',demo:true,remote_controls:true,enable_3d:true,colour:'#10151b',wheel:'F3A_22',steering:'rhd'};
+const card=document.querySelector('#card'),editor=document.querySelector('#editor');
+card.setConfig(config);editor.setConfig(config);
+editor.addEventListener('config-changed',e=>{const next={...e.detail.config,demo:true};card.setConfig(next);editor.setConfig(next);});
+</script></body></html>
