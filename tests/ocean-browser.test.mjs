@@ -533,6 +533,50 @@ try {
   await haPreview
     .getByRole("button", { name: "Close card settings", exact: true })
     .click();
+  const previewCard = haPreview.locator("ocean-control-centre");
+  await previewCard
+    .getByRole("button", { name: "Open boot", exact: true })
+    .click();
+  assert.equal(
+    await previewCard
+      .getByRole("button", { name: "Opening…", exact: true })
+      .getAttribute("aria-busy"),
+    "true",
+  );
+  assert.equal(
+    await previewCard.locator(".security-boot .is-pending").count(),
+    1,
+  );
+  await previewCard
+    .getByRole("button", { name: "Close boot", exact: true })
+    .waitFor();
+  await previewCard
+    .getByRole("button", { name: "Close boot", exact: true })
+    .click();
+  await previewCard
+    .getByRole("button", { name: "Closing…", exact: true })
+    .waitFor();
+  await previewCard
+    .getByRole("button", { name: "Open boot", exact: true })
+    .waitFor();
+  await haPreview.evaluate(() => {
+    const c = document.querySelector("#card");
+    c.cfg.demo_language = "en-US";
+    c.render();
+  });
+  assert.equal(
+    await previewCard
+      .getByRole("button", { name: "Open trunk", exact: true })
+      .count(),
+    1,
+  );
+  assert.equal(
+    await previewCard
+      .locator(".security-boot")
+      .getByText("Trunk", { exact: true })
+      .count(),
+    1,
+  );
   await haPreview.close();
   // Exercise the HA-facing path with synthetic registries, state history and a
   // native-map stand-in. No real HA instance, identifiers or services are used.
@@ -683,6 +727,8 @@ try {
   // Telemetry changes the next action even while a control retains focus.
   await live.evaluate(() => {
     const c = document.querySelector("#card");
+    window.mockStates["binary_sensor.renamed_lock_status_a"].state = "off";
+    c.hass = window.mockHass;
     c.shadowRoot.querySelector('[data-key="doors_unlock"]').focus();
     window.mockStates["binary_sensor.renamed_lock_status_a"].state = "on";
     c.hass = window.mockHass;

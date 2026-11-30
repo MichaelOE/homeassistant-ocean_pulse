@@ -111,4 +111,10 @@ Final screenshot QA refinement: corrected heated-seat icon colour specificity so
 ## Immediate lock feedback
 
 - Lock/unlock effects now begin on the confirmed request, before awaiting service or telemetry, rather than replaying on the later state change. The three lock readouts spin and show Locking…/Unlocking… while awaiting fresh target-state telemetry, with a 60-second limit. Failure/cancellation/lifecycle paths clear pending state; timeout does not change reported state.
-- Twenty frontend unit tests pass, including pre-response feedback, target-state acknowledgement, failure/cancellation and deterministic timeout behavior. Browser checks cover exact flash counts, pending indicators and acknowledgement. Final v1.2.6b4 CI and publication pending.
+- Twenty frontend unit tests pass, including pre-response feedback, target-state acknowledgement, failure/cancellation and deterministic timeout behavior. Browser checks cover exact flash counts, pending indicators and acknowledgement. The b4 browser build caught duplicate pending controls when the starting lock state was unknown. The pending path now renders only the requested lock action; no b4 release was published. Included in the following b5 revision.
+
+## Boot confirmation and English terminology
+
+- Boot requests now have immediate pending labels/icons, a 60-second timeout, fresh target-state acknowledgement, failure cleanup and lifecycle cleanup. Unknown starting state uses Activating… without inventing opening direction.
+- All visible boot action/status wording follows HA locale language: en/en-US Trunk, en-GB Boot. The synthetic preview defaults to en-GB and supports demo_language for variant checks.
+- 22 frontend unit tests pass, covering boot target-state acknowledgement, unknowns, timeout and language variants. Browser checks verify both opening and closing pending states, US Trunk labels and lock acknowledgement. Final b5 CI and publication pending.

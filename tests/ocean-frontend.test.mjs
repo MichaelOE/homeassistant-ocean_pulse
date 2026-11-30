@@ -32,7 +32,7 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(
   source +
-    "\n globalThis.check={resolve,binaryLabel,missing,flagValue,numeric,cardOrder,OceanControlCentre};",
+    "\n globalThis.check={resolve,binaryLabel,missing,flagValue,numeric,cardOrder,bootTerm,OceanControlCentre};",
   sandbox,
 );
 const {
@@ -364,6 +364,10 @@ test("unknown quick-control state does not guess lock or climate status", () => 
   assert.match(html, /data-key="cabin_temperature_15"/);
   assert.match(html, /State unknown/);
   assert.doesNotMatch(html, /heat-wave is-lit/);
+  c.lockPending = { expected: 1 };
+  const pending = OceanControlCentre.prototype.quickControls.call(c);
+  assert.equal((pending.match(/data-control="locks"/g) || []).length, 1);
+  assert.match(pending, /Unlocking…/);
 });
 
 test("boot action follows confirmed telemetry and demo activation toggles both ways", async () => {
@@ -585,4 +589,54 @@ test("failed and cancelled lock requests do not leave pending indicators", async
   assert.deepEqual(flashes, [2]);
   assert.equal(c.lockPending, null);
   assert.match(c.notice, /Command failed/);
+});
+
+test("boot requests wait for fresh target state, time out and handle unknown starts", () => {
+  let raw = "off",
+    stamp = "old";
+  const c = {
+    cfg: {},
+    state: () => ({ state: raw, last_updated: stamp }),
+    render() {},
+  };
+  for (const method of [
+    "clearBootRequest",
+    "beginBootRequest",
+    "syncBootRequest",
+  ])
+    c[method] = (...args) =>
+      OceanControlCentre.prototype[method].call(c, ...args);
+  c.beginBootRequest("trunk_activate");
+  assert.equal(c.bootPending.expected, 1);
+  stamp = "fresh-but-closed";
+  c.syncBootRequest();
+  assert.ok(c.bootPending);
+  raw = "on";
+  stamp = "opened";
+  c.syncBootRequest();
+  assert.equal(c.bootPending, null);
+  c.beginBootRequest("trunk_activate");
+  assert.equal(c.bootPending.expected, 0);
+  const timer = scheduled.at(-1);
+  assert.equal(timer.delay, 60000);
+  timer.fn();
+  assert.equal(c.bootPending, null);
+  assert.match(c.notice, /60 seconds/);
+  assert.equal(raw, "on");
+  raw = "unknown";
+  stamp = "unknown";
+  c.beginBootRequest("trunk_activate");
+  assert.equal(c.bootPending.expected, null);
+  c.syncBootRequest();
+  assert.ok(c.bootPending);
+  raw = "off";
+  stamp = "known";
+  c.syncBootRequest();
+  assert.equal(c.bootPending, null);
+});
+test("boot terminology follows the configured English variant", () => {
+  assert.equal(sandbox.check.bootTerm("en-US"), "Trunk");
+  assert.equal(sandbox.check.bootTerm("en"), "Trunk");
+  assert.equal(sandbox.check.bootTerm("en-GB"), "Boot");
+  assert.equal(sandbox.check.bootTerm("en-AU"), "Boot");
 });

@@ -170,6 +170,15 @@ const cardOrder = (order) =>
   [
     ...new Set([...(Array.isArray(order) ? order : []), ...defaultCardOrder]),
   ].filter((k) => defaultCardOrder.includes(k));
+const bootTerm = (language) =>
+  /^en(?:-us)?$/i.test(language || "") ? "Trunk" : "Boot";
+const bootName = (card) =>
+  bootTerm(
+    card._hass?.locale?.language ||
+      card._hass?.language ||
+      card.cfg?.demo_language ||
+      "en-GB",
+  );
 const defaults = {
   card_order: defaultCardOrder,
   demo: false,
@@ -288,6 +297,7 @@ class OceanControlCentre extends HTMLElement {
   }
   setConfig(c) {
     this.clearLockRequest();
+    this.clearBootRequest();
     this.cfg = { ...defaults, ...c };
     this.localCardOrder = null;
     try {
@@ -315,6 +325,7 @@ class OceanControlCentre extends HTMLElement {
     const first = !this._hass;
     this._hass = h;
     this.syncLockRequest();
+    this.syncBootRequest();
     if (first || !this.loaded) this.discover();
     if (this.shadowRoot.activeElement?.tagName !== "SELECT") this.render();
     else this.syncTwin();
@@ -323,6 +334,7 @@ class OceanControlCentre extends HTMLElement {
   }
   disconnectedCallback() {
     this.clearLockRequest();
+    this.clearBootRequest();
     this.disposeTwin();
     this.historyToken++;
     this.historyLoading = false;
@@ -549,16 +561,56 @@ class OceanControlCentre extends HTMLElement {
     )
       this.clearLockRequest();
   }
+  clearBootRequest() {
+    if (this.bootPendingTimer) clearTimeout(this.bootPendingTimer);
+    this.bootPendingTimer = null;
+    this.bootPending = null;
+  }
+  beginBootRequest(key) {
+    if (key !== "trunk_activate") return;
+    this.clearBootRequest();
+    const state = this.state("TRUNK_OPEN"),
+      current = flagValue(state);
+    this.bootPending = {
+      expected: current === null ? null : 1 - current,
+      baseline: state?.state,
+      stamp: state?.last_updated,
+    };
+    this.bootPendingTimer = setTimeout(() => {
+      if (!this.bootPending) return;
+      this.clearBootRequest();
+      this.notice =
+        "No updated " +
+        bootName(this).toLowerCase() +
+        " status received within 60 seconds. Check the vehicle status before retrying.";
+      this.render();
+    }, 60000);
+  }
+  syncBootRequest() {
+    if (!this.bootPending) return;
+    const state = this.state("TRUNK_OPEN"),
+      pending = this.bootPending,
+      current = flagValue(state);
+    if (
+      current !== null &&
+      (pending.expected === null || current === pending.expected) &&
+      (state?.state !== pending.baseline ||
+        state?.last_updated !== pending.stamp)
+    )
+      this.clearBootRequest();
+  }
   async command(domain, key, label, service) {
     if (
       this.busy ||
       (this.lockPending && key.startsWith("doors_")) ||
+      (this.bootPending && key === "trunk_activate") ||
       !this.cfg.remote_controls
     )
       return;
     if (this.cfg.demo) {
-      if (key.startsWith("doors_")) {
+      if (key.startsWith("doors_") || key === "trunk_activate") {
         this.beginLockRequest?.(key);
+        this.beginBootRequest?.(key);
         this.render();
         const generation = this.generation;
         if (this.cfg.demo_lock_delay)
@@ -616,6 +668,7 @@ class OceanControlCentre extends HTMLElement {
     if (!window.confirm(label + "? This sends a command to your vehicle."))
       return;
     this.beginLockRequest?.(key);
+    this.beginBootRequest?.(key);
     this.busy = true;
     this.notice = "Sending " + label + "…";
     this.render();
@@ -626,7 +679,8 @@ class OceanControlCentre extends HTMLElement {
         "Command submitted. Check vehicle telemetry for confirmation.";
     } catch (e) {
       if (generation !== this.generation || device !== this.device) return;
-      this.clearLockRequest?.();
+      if (key.startsWith("doors_")) this.clearLockRequest?.();
+      if (key === "trunk_activate") this.clearBootRequest?.();
       this.notice =
         "Command failed. Check the integration and try again manually.";
     } finally {
@@ -816,14 +870,25 @@ class OceanControlCentre extends HTMLElement {
   visualReadout(key, label, icon, css = "") {
     const id = this.state(key)?.entity_id,
       value = this.value(key),
-      shown =
-        key === "LOCK_STATUS" && this.lockPending
-          ? this.lockPending.expected
+      pending =
+        key === "LOCK_STATUS"
+          ? this.lockPending
+          : key === "TRUNK_OPEN"
+            ? this.bootPending
+            : null,
+      shown = pending
+        ? key === "LOCK_STATUS"
+          ? pending.expected
             ? "Unlocking…"
             : "Locking…"
-          : value === "—"
-            ? "Unknown"
-            : value;
+          : pending.expected === null
+            ? "Activating…"
+            : pending.expected
+              ? "Opening…"
+              : "Closing…"
+        : value === "—"
+          ? "Unknown"
+          : value;
     const tone = ["Open", "Unlocked"].includes(value)
       ? "is-alert"
       : ["Closed", "Locked"].includes(value)
@@ -832,7 +897,7 @@ class OceanControlCentre extends HTMLElement {
           ? "is-active"
           : "";
     const tag = id ? "button" : "div";
-    return `<${tag} class="visual-readout ${tone} ${css} ${key === "LOCK_STATUS" && this.lockPending ? "is-pending" : ""}" ${key === "LOCK_STATUS" && this.lockPending ? 'aria-busy="true"' : ""} ${id ? `data-detail="${esc(id)}"` : 'role="group"'} aria-label="${esc(label + ": " + shown)}">${controlIcon(icon, key.startsWith("SEAT_HEAT_") ? { Off: 0, Low: 1, Medium: 2, High: 3 }[value] : null)}<span class="readout-copy"><span>${esc(label)}</span><strong>${esc(shown)}</strong></span></${tag}>`;
+    return `<${tag} class="visual-readout ${tone} ${css} ${pending ? "is-pending" : ""}" ${pending ? 'aria-busy="true"' : ""} ${id ? `data-detail="${esc(id)}"` : 'role="group"'} aria-label="${esc(label + ": " + shown)}">${controlIcon(icon, key.startsWith("SEAT_HEAT_") ? { Off: 0, Low: 1, Medium: 2, High: 3 }[value] : null)}<span class="readout-copy"><span>${esc(label)}</span><strong>${esc(shown)}</strong></span></${tag}>`;
   }
   climate() {
     const seat = (key, label, setpoint) => {
@@ -953,7 +1018,7 @@ class OceanControlCentre extends HTMLElement {
             : "door",
         "door-readout",
       );
-    return `<div class="security-visual"><div class="security-lock">${this.visualReadout("LOCK_STATUS", "Vehicle locks", flagValue(this.state("LOCK_STATUS")) === null ? "unknown" : flagValue(this.state("LOCK_STATUS")) === 1 ? "unlock" : "lock")}</div><div class="security-diagram"><div class="door-side">${door("DOOR_FL_OPEN", "Front left")}${door("DOOR_RL_OPEN", "Rear left")}</div><div class="security-car"><img class="security-model" src="${this.twin?.topSnapshot || new URL("./ocean-top.png", import.meta.url).href}" alt="Static top-down Fisker Ocean model; opening status is shown by the surrounding indicators" /></div><div class="door-side">${door("DOOR_FR_OPEN", "Front right")}${door("DOOR_RR_OPEN", "Rear right")}</div></div><div class="security-boot">${this.visualReadout("TRUNK_OPEN", "Boot", flagValue(this.state("TRUNK_OPEN")) === null ? "unknown" : flagValue(this.state("TRUNK_OPEN")) === 1 ? "boot" : "bootClosed")}</div><p class="visual-caption">Grey indicates unknown status.</p></div>`;
+    return `<div class="security-visual"><div class="security-lock">${this.visualReadout("LOCK_STATUS", "Vehicle locks", flagValue(this.state("LOCK_STATUS")) === null ? "unknown" : flagValue(this.state("LOCK_STATUS")) === 1 ? "unlock" : "lock")}</div><div class="security-diagram"><div class="door-side">${door("DOOR_FL_OPEN", "Front left")}${door("DOOR_RL_OPEN", "Rear left")}</div><div class="security-car"><img class="security-model" src="${this.twin?.topSnapshot || new URL("./ocean-top.png", import.meta.url).href}" alt="Static top-down Fisker Ocean model; opening status is shown by the surrounding indicators" /></div><div class="door-side">${door("DOOR_FR_OPEN", "Front right")}${door("DOOR_RR_OPEN", "Rear right")}</div></div><div class="security-boot">${this.visualReadout("TRUNK_OPEN", bootName(this), flagValue(this.state("TRUNK_OPEN")) === null ? "unknown" : flagValue(this.state("TRUNK_OPEN")) === 1 ? "boot" : "bootClosed")}</div><p class="visual-caption">Grey indicates unknown status.</p></div>`;
   }
   location() {
     if (this.cfg.demo)
@@ -1043,19 +1108,34 @@ class OceanControlCentre extends HTMLElement {
             ? "doors_lock"
             : "doors_unlock"
         : key;
-      const pending = key.startsWith("doors_") && this.lockPending;
+      const pending = key.startsWith("doors_")
+        ? this.lockPending
+        : key === "trunk_activate"
+          ? this.bootPending
+          : null;
       const shownLabel = pending
-        ? this.lockPending.expected
-          ? "Unlocking…"
-          : "Locking…"
+        ? key === "trunk_activate"
+          ? pending.expected === null
+            ? "Activating…"
+            : pending.expected
+              ? "Opening…"
+              : "Closing…"
+          : pending.expected
+            ? "Unlocking…"
+            : "Locking…"
         : label;
       return `<button class="quick-action ${active ? "is-active" : ""} ${lockTone} ${pending ? "is-pending" : ""}" ${pending ? 'aria-busy="true"' : ""} ${domain === "switch" ? 'data-steer="' + extra + '"' : 'data-key="' + key + '"'} data-control="${key.startsWith("cabin_") ? "climate" : key.startsWith("doors_") ? "locks" : key}" data-label="${esc(label)}" aria-label="${esc(shownLabel)}" ${this.busy || pending || !this.controlAvailable(domain, key) ? "disabled" : ""}>${controlIcon(iconKey)}<span class="action-label">${esc(shownLabel)}</span></button>`;
     };
     const climate = flagValue(this.state("CLIMATE_ON")),
       lock = flagValue(this.state("LOCK_STATUS"));
     const pair = (state, onKey, offKey, onLabel, offLabel) => {
-      if (state === null)
+      if (state === null) {
+        if (onKey === "doors_lock" && this.lockPending)
+          return this.lockPending.expected === 1
+            ? button(offKey, offLabel)
+            : button(onKey, onLabel);
         return button(onKey, onLabel) + button(offKey, offLabel);
+      }
       return state === 1
         ? button(offKey, offLabel, true)
         : button(onKey, onLabel);
@@ -1078,10 +1158,10 @@ class OceanControlCentre extends HTMLElement {
       button(
         "trunk_activate",
         flagValue(this.state("TRUNK_OPEN")) === 1
-          ? "Close boot"
+          ? "Close " + bootName(this).toLowerCase()
           : flagValue(this.state("TRUNK_OPEN")) === 0
-            ? "Open boot"
-            : "Activate boot",
+            ? "Open " + bootName(this).toLowerCase()
+            : "Activate " + bootName(this).toLowerCase(),
         flagValue(this.state("TRUNK_OPEN")) === 1,
       );
     const seat = (side, label) => {
@@ -1119,6 +1199,7 @@ class OceanControlCentre extends HTMLElement {
     const focusKey = focused?.dataset?.control || focused?.dataset?.key;
     const focusId = focused?.id;
     this.syncLockRequest();
+    this.syncBootRequest();
     const percent = numeric(this.state("SOC"));
     const name = this.cfg.demo
       ? "Demo Ocean"
@@ -1336,6 +1417,7 @@ class OceanControlCentre extends HTMLElement {
       .querySelector("#vehicle")
       ?.addEventListener("change", (e) => {
         this.clearLockRequest();
+        this.clearBootRequest();
         this.disposeTwin();
         this.device = e.target.value || null;
         this.history = {};
