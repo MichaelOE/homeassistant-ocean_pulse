@@ -18,7 +18,7 @@ function resolve(rows, device, domain, key) {
 class OceanControlCentre extends HTMLElement {
   constructor(){super();this.attachShadow({mode:'open'});this.rows=[];this.devices=[];this.busy=false;this.notice='';this.generation=0;}
   setConfig(c){this.cfg={demo:false,remote_controls:false,steering:'rhd',colour:'#46515c',...c};this.device=this.cfg.device_id||null;this.rows=[];this.devices=[];this.loaded=false;this.notice='';this.generation++;this.disposeTwin();this.render();this.discover();}
-  set hass(h){const first=!this._hass;this._hass=h;if(first||!this.loaded)this.discover();if(!this.shadowRoot.activeElement)this.render();}
+  set hass(h){const first=!this._hass;this._hass=h;if(first||!this.loaded)this.discover();if(!this.shadowRoot.activeElement)this.render();else this.syncTwin();}
   disconnectedCallback(){this.disposeTwin();}
   connectedCallback(){this.render();}
   disposeTwin(){this.twinGeneration=(this.twinGeneration||0)+1;this.twin?.dispose();this.twin=null;this.twinHost=null;this.twinLoading=false;this.twinError='';}
@@ -31,8 +31,9 @@ class OceanControlCentre extends HTMLElement {
     if(this.twin){this.twin.update(values);host.querySelector('.fallback').hidden=!!this.twin.asset;this.twinHost.hidden=!this.twin.asset;return;}
     if(this.twinError){host.insertAdjacentHTML('beforeend','<small>'+esc(this.twinError)+' · showing schematic</small>');return;}if(this.twinLoading)return;
     this.twinLoading=true;const g=this.twinGeneration;
-    import(new URL('./ocean-renderer.js',import.meta.url).href).then(({OceanRenderer})=>{if(g!==this.twinGeneration)return;this.twin=new OceanRenderer(this.twinHost,new URL('./ocean-lite.glb',import.meta.url).href,()=>{this.twin=null;this.twinError='3D unavailable';this.twinHost.hidden=true;this.render();});this.twin.update(values);this.render();}).catch(()=>{if(g===this.twinGeneration){this.twinError='3D assets unavailable';this.twinHost.hidden=true;this.render();}}).finally(()=>{if(g===this.twinGeneration)this.twinLoading=false;});
+    import(new URL('./ocean-renderer.js',import.meta.url).href).then(({OceanRenderer})=>{if(g!==this.twinGeneration)return;this.twin=new OceanRenderer(this.twinHost,new URL('./ocean-lite.glb',import.meta.url).href,()=>{if(g!==this.twinGeneration)return;this.twin=null;this.twinError='3D unavailable';this.twinHost.hidden=true;this.render();},()=>{if(g===this.twinGeneration)this.render();});this.twin.update(values);this.render();}).catch(()=>{if(g===this.twinGeneration){this.twinError='3D assets unavailable';this.twinHost.hidden=true;this.render();}}).finally(()=>{if(g===this.twinGeneration)this.twinLoading=false;});
   }
+  setDemoStates(states){if(!this.cfg?.demo)return;this.cfg.demo_states={...states};this.render();}
   getCardSize(){return 8;}
   static getConfigElement(){return document.createElement('ocean-control-centre-editor');}
   static getStubConfig(){return {demo:true,remote_controls:false};}
@@ -51,7 +52,7 @@ class OceanControlCentre extends HTMLElement {
   }
   id(domain,key){return resolve(this.rows,this.device,domain,key);}
   state(key){
-    if(this.cfg.demo){const d=demo[key];return d?{state:d[0],attributes:{unit_of_measurement:d[1]},entity_id:''}:null;}
+    if(this.cfg.demo){const d=this.cfg.demo_states?.[key]??demo[key];return d?{state:d[0],attributes:{unit_of_measurement:d[1]},entity_id:''}:null;}
     for(const domain of ['sensor','binary_sensor','switch','device_tracker']){const id=this.id(domain,key);if(id&&this._hass?.states[id])return this._hass.states[id];}
     return null;
   }
