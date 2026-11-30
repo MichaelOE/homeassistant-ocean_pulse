@@ -54,6 +54,14 @@
       a {
         color: #9bd9ff;
       }
+      .preview-toolbar[hidden] {
+        display: none;
+      }
+      #demo-tools {
+        display: inline-grid;
+        place-items: center;
+        flex-shrink: 0;
+      }
       .preview-toolbar {
         display: flex;
         align-items: center;
@@ -64,6 +72,7 @@
         font-size: 10px;
         letter-spacing: 0.8px;
       }
+      #demo-tools,
       .preview-toolbar button,
       .tools-heading button {
         font: inherit;
@@ -164,6 +173,9 @@
         const edit = document.querySelector("#demo-tools");
         edit.setAttribute("aria-label", "Card settings");
         edit.title = "Card settings";
+        edit.slot = "settings";
+        document.querySelector("#card").append(edit);
+        document.querySelector(".preview-toolbar").hidden = true;
         edit.innerHTML =
           '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 3-.6 2.2-2 .9-2-.6L2 9l1.6 1.6v2.3L2 14.5 4.4 18l2-.6 2 .9L9 21h4l.6-2.7 2-.9 2 .6 2.4-3.5-1.6-1.6v-2.3L20 9l-2.4-3.5-2 .6-2-.9L13 3Z"/><circle cx="11" cy="12" r="3"/></svg>';
         document

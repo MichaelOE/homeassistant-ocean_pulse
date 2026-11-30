@@ -117,4 +117,9 @@ Final screenshot QA refinement: corrected heated-seat icon colour specificity so
 
 - Boot requests now have immediate pending labels/icons, a 60-second timeout, fresh target-state acknowledgement, failure cleanup and lifecycle cleanup. Unknown starting state uses Activating… without inventing opening direction.
 - All visible boot action/status wording follows HA locale language: en/en-US Trunk, en-GB Boot. The synthetic preview defaults to en-GB and supports demo_language for variant checks.
-- 22 frontend unit tests pass, covering boot target-state acknowledgement, unknowns, timeout and language variants. Browser checks verify both opening and closing pending states, US Trunk labels and lock acknowledgement. Final b5 CI and publication pending.
+- 22 frontend unit tests pass, covering boot target-state acknowledgement, unknowns, timeout and language variants. Browser checks verify both opening and closing pending states, US Trunk labels and lock acknowledgement. [Build 46349370827](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46349370827) and [validation 46349370877](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46349370877) passed. The follow-up header refinement is recorded below.
+
+## HA preview header refinement
+
+- Removed the redundant HA-layout banner from the standalone HA preview. The settings cog now occupies a slotted header position beside the connection pill; that preview shortcut is not added to the actual HA dashboard editor. The ordinary synthetic demo retains its safety label.
+- Focused phone/tablet/desktop header checks verify no horizontal overflow, cog adjacency, centred pill content and hidden banner. Final b6 CI and publication pending.

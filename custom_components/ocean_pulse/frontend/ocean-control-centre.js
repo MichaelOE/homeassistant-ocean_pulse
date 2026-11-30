@@ -1292,11 +1292,11 @@ class OceanControlCentre extends HTMLElement {
       styles +
       '</style><ha-card><header><div><div class="eyebrow">OCEAN PULSE / CONTROL CENTRE</div><h2>' +
       esc(name) +
-      '</h2></div><button class="pill" data-nav="diagnostics" data-control="nav-connectivity" aria-label="View connectivity and diagnostics">' +
+      '</h2></div><div class="header-tools"><button class="pill" data-nav="diagnostics" data-control="nav-connectivity" aria-label="View connectivity and diagnostics">' +
       (this.cfg.demo
         ? "DEMO · NO CONNECTION"
         : esc(this.value("SCU_CONNECTED")) + " · SCU") +
-      "</button></header>" +
+      '</button><slot name="settings"></slot></div></header>' +
       selector +
       this.quickControls() +
       '<p role="status" aria-live="polite">' +

@@ -1,4 +1,4 @@
-# Ocean Control Centre — v1.2.6b5
+# Ocean Control Centre — v1.2.6b6
 
 Full-package test prerelease on the jdebardi fork. Includes the locally bundled 3D dashboard, vehicle controls, visual climate/security panels, energy history, native HA map support and automatic dashboard resource registration.
 
@@ -13,7 +13,7 @@ Full-package test prerelease on the jdebardi fork. Includes the locally bundled 
 
 1. Back up Home Assistant. If switching from the upstream repository, use this fork as the replacement source for the existing OceanPulse integration; do not attempt to run both copies. Keep the existing HA integration/device configuration.
 2. Add https://github.com/jdebardi/homeassistant-ocean_pulse as an Integration custom repository in HACS.
-3. Enable beta/prerelease versions in HACS and download v1.2.6b5. Restart Home Assistant.
+3. Enable beta/prerelease versions in HACS and download v1.2.6b6. Restart Home Assistant.
 4. Remove any previous standalone /local/ocean-control-centre/ocean-control-centre.js resource before loading the packaged card.
 5. In storage-managed dashboards, check Resources for /ocean_pulse_frontend/ocean-control-centre.js (JavaScript module), which should be registered automatically. Refresh the browser and add the Ocean Control Centre card. Select your existing vehicle, disable demo mode and initially leave remote controls disabled.
 
@@ -33,3 +33,5 @@ The standalone demo has an HA layout preview at `demo.html?ha=1`, which replaces
 
 - Boot/trunk requests show Opening… or Closing… with pending icons until fresh target-state telemetry, failure or a 60-second timeout. Unknown starting states use Activating… rather than guessing direction.
 - Terminology follows the HA profile language: English (en) and US English (en-US) use Trunk; British English (en-GB) uses Boot. Action labels, confirmations and Security labels use the same wording.
+
+- HA layout preview removes the redundant top banner and places the settings cog beside the connection pill. The banner and preview editor shortcut are standalone preview features, not extra HA dashboard chrome.

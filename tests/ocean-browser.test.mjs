@@ -517,6 +517,11 @@ try {
     viewport: { width: 1280, height: 900 },
   });
   await haPreview.goto("http://127.0.0.1:8765/demo.html?ha=1");
+  assert.equal(await haPreview.locator(".preview-toolbar").isVisible(), false);
+  assert.equal(
+    await haPreview.locator("#demo-tools").getAttribute("slot"),
+    "settings",
+  );
   await haPreview
     .getByRole("button", { name: "Card settings", exact: true })
     .click();
