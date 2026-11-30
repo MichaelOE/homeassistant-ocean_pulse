@@ -16,6 +16,7 @@ const sandbox = {
   customElements: { get() {}, define() {} },
   window: {},
   Intl,
+  URL,
   console,
   Date,
   styles: "",
@@ -23,7 +24,7 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(
   source +
-    "\n globalThis.check={resolve,binaryLabel,missing,flagValue,numeric,OceanControlCentre};",
+    "\n globalThis.check={resolve,binaryLabel,missing,flagValue,numeric,cardOrder,OceanControlCentre};",
   sandbox,
 );
 const {
@@ -434,4 +435,30 @@ test("visual climate has distinct HVAC symbols and preserves RHD cabin layout", 
       html.indexOf('data-seat="SEAT_HEAT_DRIVER"'),
   );
   assert.doesNotMatch(html, /♨|◉/);
+});
+
+test("card order preserves requested order and fills missing cards once", () => {
+  assert.deepEqual(
+    Array.from(
+      sandbox.check.cardOrder(["location", "energy", "location", "bad"]),
+    ),
+    ["location", "energy", "security", "climate", "journeys", "diagnostics"],
+  );
+  assert.deepEqual(Array.from(sandbox.check.cardOrder(null)), [
+    "energy",
+    "security",
+    "climate",
+    "location",
+    "journeys",
+    "diagnostics",
+  ]);
+});
+test("summary icons preserve unknown state and charging navigates to energy", () => {
+  const html = OceanControlCentre.prototype.summaryStatuses.call({
+    state: () => null,
+    value: () => "—",
+  });
+  assert.equal((html.match(/data-symbol="unknown"/g) || []).length, 3);
+  assert.doesNotMatch(html, /is-secure|is-active|is-alert/);
+  assert.match(html, /data-nav="energy" data-control="nav-charging"/);
 });

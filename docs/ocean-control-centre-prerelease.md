@@ -1,12 +1,19 @@
-# Ocean Control Centre — v1.2.6b1
+# Ocean Control Centre — v1.2.6b2
 
-First full-package test prerelease on the jdebardi fork. Includes the locally bundled 3D dashboard, vehicle controls, visual climate/security panels, energy history, native HA map support and automatic dashboard resource registration.
+Second full-package test prerelease on the jdebardi fork. Includes the locally bundled 3D dashboard, vehicle controls, visual climate/security panels, energy history, native HA map support and automatic dashboard resource registration.
+
+## Changes in this prerelease
+
+- Compact battery summary with visual lock, sleep and charging indicators. All three indicators jump to their relevant cards; charging opens Energy.
+- Configurable card order in the graphical editor; Location appears before Journeys by default.
+- Energy graphs appear before the text measurements.
+- Security uses a static top-down shot of the actual 3D model. Paint/wheels match the selected appearance when the renderer is available; a bundled still is used otherwise. Surrounding status indicators carry the live door/boot/lock state.
 
 ## Install through HACS
 
 1. Back up Home Assistant. If switching from the upstream repository, use this fork as the replacement source for the existing OceanPulse integration; do not attempt to run both copies. Keep the existing HA integration/device configuration.
 2. Add https://github.com/jdebardi/homeassistant-ocean_pulse as an Integration custom repository in HACS.
-3. Enable beta/prerelease versions in HACS and download v1.2.6b1. Restart Home Assistant.
+3. Enable beta/prerelease versions in HACS and download v1.2.6b2. Restart Home Assistant.
 4. Remove any previous standalone /local/ocean-control-centre/ocean-control-centre.js resource before loading the packaged card.
 5. In storage-managed dashboards, check Resources for /ocean_pulse_frontend/ocean-control-centre.js (JavaScript module), which should be registered automatically. Refresh the browser and add the Ocean Control Centre card. Select your existing vehicle, disable demo mode and initially leave remote controls disabled.
 

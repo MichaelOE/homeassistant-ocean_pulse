@@ -158,7 +158,20 @@ const historyKeys = [
   "INSTANT_POWER_KW_DISCHARGE",
   "HV_CAP",
 ];
+const defaultCardOrder = [
+  "energy",
+  "security",
+  "climate",
+  "location",
+  "journeys",
+  "diagnostics",
+];
+const cardOrder = (order) =>
+  [
+    ...new Set([...(Array.isArray(order) ? order : []), ...defaultCardOrder]),
+  ].filter((k) => defaultCardOrder.includes(k));
 const defaults = {
+  card_order: defaultCardOrder,
   demo: false,
   remote_controls: false,
   enable_3d: true,
@@ -199,6 +212,10 @@ function resolve(rows, device, domain, key) {
 // Conventional automotive UI artwork; defrost vectors are credited in ASSET-NOTICES.md.
 const controlIcon = (key, heatLevel = null) => {
   const paths = {
+    sleep: '<path d="M19 15A8 8 0 0 1 9 5a8 8 0 1 0 10 10Z"/>',
+    awake:
+      '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>',
+    charging: '<path d="m13 2-8 12h6l-1 8 9-13h-7Z"/>',
     climate:
       '<path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6 2.1-2.1"/><circle cx="12" cy="12" r="4"/>',
     lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
@@ -335,6 +352,8 @@ class OceanControlCentre extends HTMLElement {
     };
     if (this.twin) {
       this.twin.update(values);
+      const shot = this.shadowRoot.querySelector(".security-model");
+      if (shot && this.twin.topSnapshot) shot.src = this.twin.topSnapshot;
       host.querySelector(".fallback").hidden = !!this.twin.asset;
       this.twinHost.hidden = !this.twin.asset;
       return;
@@ -759,6 +778,49 @@ class OceanControlCentre extends HTMLElement {
       passenger = seat("SEAT_HEAT_PASSENGER", "Passenger", "PASS_TEMP");
     return `<div class="climate-visual"><div class="climate-temperatures">${this.visualReadout("OUTDOOR_TEMP", "Outside temperature", "outside")}${this.visualReadout("CLIMATE_ON", "Climate", "power")}</div><div class="cabin" aria-label="${this.cfg.steering === "lhd" ? "Left" : "Right"}-hand drive cabin"><div class="windscreen-readout">${this.visualReadout("FRONT_DEFROST", "Front defrost", "frontDefrost")}</div><div class="steering-position ${this.cfg.steering}">${this.visualReadout("STEERING_WHEEL_HEAT", "Steering heat", "steering")}</div><div class="cabin-front">${this.cfg.steering === "lhd" ? driver + passenger : passenger + driver}</div><div class="cabin-airflow">${this.visualReadout("FAN_SPEED", "Fan speed", "fan")}<div class="cabin-temperature">${this.visualReadout("CABIN_TEMP", "Cabin temperature", "temperature")}</div>${this.visualReadout("RECIRCULATION", "Recirculation", "recirculation")}<div class="climate-systems">${this.visualReadout("AC_STATE", "A/C", "snowflake")}${this.visualReadout("AC_AUTO", "Automatic", "auto")}</div></div><div class="cabin-rear">${seat("SEAT_HEAT_REAR_LEFT", "Rear left")}${seat("SEAT_HEAT_REAR_RIGHT", "Rear right")}</div><div class="rear-window-readout">${this.visualReadout("REAR_DEFROST", "Rear defrost", "rearDefrost")}</div></div><p class="visual-caption">${esc(this.value("CLIMATE_STATE"))} · Heat waves show Low / Medium / High</p>${!missing(this.state("AMBIENT_TEMP")) ? this.visualReadout("AMBIENT_TEMP", "Ambient", "temperature") : ""}</div>`;
   }
+  summaryStatuses() {
+    const lock = flagValue(this.state("LOCK_STATUS"));
+    const sleep = String(this.value("CAR_ASLEEP")).toLowerCase();
+    const charge = String(this.value("CHARGING")).toLowerCase();
+    const charging = ["charging", "ac_charging", "dc_charging"].includes(
+      charge,
+    );
+    const badge = (key, icon, label, title, target, tone = "") =>
+      `<button class="summary-status ${tone}" data-nav="${target}" data-control="nav-${key}" aria-label="${title}" title="${esc(label)}">${controlIcon(icon)}<span>${esc(label)}</span></button>`;
+    return (
+      badge(
+        "security",
+        lock === null ? "unknown" : lock ? "unlock" : "lock",
+        lock === null ? "Unknown" : lock ? "Unlocked" : "Locked",
+        "View lock and door security details",
+        "security",
+        lock === null ? "" : lock ? "is-alert" : "is-secure",
+      ) +
+      badge(
+        "sleep",
+        sleep === "asleep" ? "sleep" : sleep === "awake" ? "awake" : "unknown",
+        sleep === "asleep" ? "Asleep" : sleep === "awake" ? "Awake" : "Unknown",
+        "View vehicle sleep and diagnostic details",
+        "diagnostics",
+      ) +
+      badge(
+        "charging",
+        charge === "—" ? "unknown" : "charging",
+        charging
+          ? charge.startsWith("ac_")
+            ? "AC"
+            : charge.startsWith("dc_")
+              ? "DC"
+              : "Charging"
+          : charge === "—"
+            ? "Unknown"
+            : charge.replaceAll("_", " "),
+        "View charging details",
+        "energy",
+        charging ? "is-active" : "",
+      )
+    );
+  }
   security() {
     const door = (key, label) =>
       this.visualReadout(
@@ -771,7 +833,7 @@ class OceanControlCentre extends HTMLElement {
             : "door",
         "door-readout",
       );
-    return `<div class="security-visual"><div class="security-lock">${this.visualReadout("LOCK_STATUS", "Vehicle locks", flagValue(this.state("LOCK_STATUS")) === null ? "unknown" : flagValue(this.state("LOCK_STATUS")) === 1 ? "unlock" : "lock")}</div><div class="security-diagram"><div class="door-side">${door("DOOR_FL_OPEN", "Front left")}${door("DOOR_RL_OPEN", "Rear left")}</div><div class="security-car">${this.car()}</div><div class="door-side">${door("DOOR_FR_OPEN", "Front right")}${door("DOOR_RR_OPEN", "Rear right")}</div></div><div class="security-boot">${this.visualReadout("TRUNK_OPEN", "Boot", flagValue(this.state("TRUNK_OPEN")) === null ? "unknown" : flagValue(this.state("TRUNK_OPEN")) === 1 ? "boot" : "bootClosed")}</div><p class="visual-caption">Grey indicates unknown status.</p></div>`;
+    return `<div class="security-visual"><div class="security-lock">${this.visualReadout("LOCK_STATUS", "Vehicle locks", flagValue(this.state("LOCK_STATUS")) === null ? "unknown" : flagValue(this.state("LOCK_STATUS")) === 1 ? "unlock" : "lock")}</div><div class="security-diagram"><div class="door-side">${door("DOOR_FL_OPEN", "Front left")}${door("DOOR_RL_OPEN", "Rear left")}</div><div class="security-car"><img class="security-model" src="${this.twin?.topSnapshot || new URL("./ocean-top.png", import.meta.url).href}" alt="Static top-down Fisker Ocean model; opening status is shown by the surrounding indicators" /></div><div class="door-side">${door("DOOR_FR_OPEN", "Front right")}${door("DOOR_RR_OPEN", "Rear right")}</div></div><div class="security-boot">${this.visualReadout("TRUNK_OPEN", "Boot", flagValue(this.state("TRUNK_OPEN")) === null ? "unknown" : flagValue(this.state("TRUNK_OPEN")) === 1 ? "boot" : "bootClosed")}</div><p class="visual-caption">Grey indicates unknown status.</p></div>`;
   }
   location() {
     if (this.cfg.demo)
@@ -979,7 +1041,7 @@ class OceanControlCentre extends HTMLElement {
     const loc = this.location(),
       stale = !Number.isFinite(loc.time) || Date.now() - loc.time > 1800000;
     const locationMarkup =
-      '<section class="section location"><div class="section-heading"><h3>Location</h3><span class="pill">' +
+      '<section class="section location" id="ocean-section-location" tabindex="-1" aria-label="Location"><div class="section-heading"><h3>Location</h3><span class="pill">' +
       (loc.demo
         ? "Demo"
         : !loc.valid
@@ -1041,9 +1103,11 @@ class OceanControlCentre extends HTMLElement {
       (this.cfg.enable_3d
         ? "Drag to explore · pinch to zoom"
         : "Vehicle status schematic") +
-      '</div></div><div class="overview"><div class="eyebrow">BATTERY</div><button class="soc summary-link" data-nav="energy" data-control="nav-battery" aria-label="View battery and charging details">' +
+      '</div></div><div class="overview"><div class="eyebrow">BATTERY</div><div class="battery-summary"><button class="soc summary-link" data-nav="energy" data-control="nav-battery" aria-label="View battery and charging details">' +
       esc(this.value("SOC")) +
-      '</button><div class="bar" role="meter" aria-label="Battery charge" aria-valuemin="0" aria-valuemax="100" ' +
+      '</button><div class="summary-statuses">' +
+      this.summaryStatuses() +
+      '</div></div><div class="bar" role="meter" aria-label="Battery charge" aria-valuemin="0" aria-valuemax="100" ' +
       (percent === null
         ? 'aria-valuetext="Unavailable"'
         : 'aria-valuenow="' + Math.max(0, Math.min(100, percent)) + '"') +
@@ -1051,21 +1115,21 @@ class OceanControlCentre extends HTMLElement {
       Math.max(0, Math.min(100, percent ?? 0)) +
       '%"></i></div><h3><button class="summary-link" data-nav="energy" data-control="nav-range" aria-label="View range and energy details">' +
       esc(this.value("RANGE")) +
-      ' <span>range</span></button></h3><div class="status-line"><button class="pill" data-nav="security" data-control="nav-security" aria-label="View lock and door security details">' +
-      esc(this.value("LOCK_STATUS")) +
-      '</button><button class="pill" data-nav="diagnostics" data-control="nav-sleep" aria-label="View vehicle sleep and diagnostic details">' +
-      esc(this.value("CAR_ASLEEP")) +
-      '</button></div><button class="summary-link muted" data-nav="energy" data-control="nav-charging" aria-label="View charging details">' +
-      esc(this.value("CHARGING").replaceAll("_", " ")) +
-      "</button><small>Last telemetry · " +
+      " <span>range</span></button></h3><small>Last telemetry · " +
       esc(last) +
       '</small><p class="freshness">' +
       esc(freshness) +
       '</p></div></div><p class="legend">Openings are illustrative. Green closed · coral open · grey unknown. Unknown telemetry does not confirm vehicle security. 3D retains the last known opening pose.</p>' +
       '<div class="grid">' +
-      Object.entries(sections)
-        .map(
-          ([title, items]) =>
+      cardOrder(this.cfg.card_order)
+        .map((key) => {
+          if (key === "location")
+            return this.cfg.show_location ? locationMarkup : "";
+          const title = Object.keys(sections).find(
+              (t) => t.toLowerCase() === key,
+            ),
+            items = sections[title];
+          return (
             '<section class="section ' +
             title.toLowerCase() +
             '" id="ocean-section-' +
@@ -1079,7 +1143,9 @@ class OceanControlCentre extends HTMLElement {
               ? this.climate()
               : title === "Security"
                 ? this.security()
-                : '<div class="metrics">' + fields(items) + "</div>") +
+                : title === "Energy"
+                  ? ""
+                  : '<div class="metrics">' + fields(items) + "</div>") +
             (title === "Energy" && this.cfg.show_history
               ? '<div class="history"><div class="section-heading"><h4>Recorded energy</h4><label class="history-period">Period <select id="history-hours">' +
                 [6, 24, 168]
@@ -1110,10 +1176,15 @@ class OceanControlCentre extends HTMLElement {
                   .join("") +
                 "<small>Recorded measurements · gaps indicate unavailable data</small></div>"
               : "") +
-            "</section>",
-        )
+            (title === "Energy"
+              ? '<div class="metrics energy-details">' +
+                fields(items) +
+                "</div>"
+              : "") +
+            "</section>"
+          );
+        })
         .join("") +
-      (this.cfg.show_location ? locationMarkup : "") +
       '</div><footer><a href="' +
       new URL("./ASSET-NOTICES.md", import.meta.url).href +
       '" target="_blank" rel="noopener">3D model credits & licences</a><span>Ocean Control Centre · development preview</span></footer></ha-card>';
@@ -1352,7 +1423,7 @@ class OceanControlCentreEditor extends HTMLElement {
       ? this.cfg.colour
       : "#46515c";
     this.shadowRoot.innerHTML =
-      '<style>:host{display:block;color:var(--primary-text-color)}label{display:grid;gap:6px;margin:16px 0}select,input{font:inherit;color:inherit;background:var(--card-background-color);border:1px solid var(--divider-color);padding:8px;border-radius:6px}input[type=checkbox]{width:20px;height:20px}.check{display:flex;align-items:center;gap:8px}small{color:var(--secondary-text-color)}</style><label>Vehicle<select data-key="device_id">' +
+      '<style>.order-row{display:flex;align-items:center;gap:8px;margin:8px 0}.order-row>span{flex:1}.order-row button{min-width:44px;min-height:44px}fieldset{margin:18px 0;border:1px solid var(--divider-color)}:host{display:block;color:var(--primary-text-color)}label{display:grid;gap:6px;margin:16px 0}select,input{font:inherit;color:inherit;background:var(--card-background-color);border:1px solid var(--divider-color);padding:8px;border-radius:6px}input[type=checkbox]{width:20px;height:20px}.check{display:flex;align-items:center;gap:8px}small{color:var(--secondary-text-color)}</style><label>Vehicle<select data-key="device_id">' +
       opts(deviceOptions, this.cfg.device_id || "") +
       "</select></label><small>" +
       esc(this.error || "") +
@@ -1392,7 +1463,24 @@ class OceanControlCentreEditor extends HTMLElement {
       (this.cfg.demo ? "checked" : "") +
       '>Demo mode (no real commands)</label><label class="check"><input type="checkbox" data-key="remote_controls" ' +
       (this.cfg.remote_controls ? "checked" : "") +
-      ">Enable remote commands with confirmation</label>";
+      ">Enable remote commands with confirmation</label><fieldset><legend>Card order</legend>" +
+      cardOrder(this.cfg.card_order)
+        .map(
+          (key, i, all) =>
+            `<div class="order-row"><span>${key[0].toUpperCase() + key.slice(1)}</span><button type="button" data-order="${i}" data-direction="-1" aria-label="Move ${key} up" ${i === 0 ? "disabled" : ""}>↑</button><button type="button" data-order="${i}" data-direction="1" aria-label="Move ${key} down" ${i === all.length - 1 ? "disabled" : ""}>↓</button></div>`,
+        )
+        .join("") +
+      "</fieldset>";
+    this.shadowRoot.querySelectorAll("[data-order]").forEach((button) =>
+      button.addEventListener("click", () => {
+        const order = cardOrder(this.cfg.card_order),
+          from = Number(button.dataset.order),
+          to = from + Number(button.dataset.direction);
+        if (to < 0 || to >= order.length) return;
+        [order[from], order[to]] = [order[to], order[from]];
+        this.change("card_order", order);
+      }),
+    );
     this.shadowRoot
       .querySelectorAll("[data-key]")
       .forEach((el) =>

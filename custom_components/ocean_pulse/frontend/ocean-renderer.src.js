@@ -188,6 +188,36 @@ export class OceanRenderer {
     const yaw = this.nodes.get("VehicleYaw"),
       rest = this.rest.get("VehicleYaw");
     if (yaw && rest) yaw.position.y = rest.p.y + w.radius_m - 0.39415;
+    this.captureTopView();
+  }
+  captureTopView() {
+    // One still image per appearance change. Restore the live pose and canvas
+    // immediately; the security panel never owns another animation loop.
+    if (!this.asset) return;
+    const size = this.renderer.getSize(new THREE.Vector2());
+    const pose = [];
+    for (const [name, node] of this.nodes) {
+      if (!this.rest.has(name)) continue;
+      pose.push([node, node.position.clone(), node.quaternion.clone()]);
+      node.position.copy(this.rest.get(name).p);
+      node.quaternion.copy(this.rest.get(name).q);
+    }
+    try {
+      const camera = new THREE.OrthographicCamera(-1.6, 1.6, 3, -3, 0.1, 30);
+      camera.position.set(0, 12, 0);
+      camera.up.set(0, 0, -1);
+      camera.lookAt(0, 0, 0);
+      this.renderer.setSize(320, 600, false);
+      this.renderer.render(this.scene, camera);
+      this.topSnapshot = this.renderer.domElement.toDataURL("image/png");
+    } finally {
+      for (const [node, position, quaternion] of pose) {
+        node.position.copy(position);
+        node.quaternion.copy(quaternion);
+      }
+      this.renderer.setSize(size.x, size.y, false);
+      this.renderer.render(this.scene, this.camera);
+    }
   }
   frame(t) {
     const dt = Math.min(0.1, Math.max(0, (t - this.last) / 1000));

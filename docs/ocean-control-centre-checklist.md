@@ -92,3 +92,10 @@ Final screenshot QA refinement: corrected heated-seat icon colour specificity so
 
 - Cabin temperature now sits between fan speed and recirculation, with A/C and Auto inside the same central cabin area. Master climate status sits beside outside temperature above the vehicle.
 - Verified implementation ceed88e: [development build 46344218892](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46344218892) passed all checks and packaging; [validation 46344218883](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46344218883) passed HACS and Hassfest. Local browser checks passed at desktop, tablet and mobile sizes, and the mobile light-theme layout was visually inspected. Exact CI artifact digests, package checksums and ZIP integrity were verified; output packages, screenshots and extracted preview are updated.
+
+## Compact summary, ordering and Security still
+
+- Battery percentage and visual lock/sleep/charging indicators share a row, with accessible navigation to Security, Diagnostics and Energy. Missing states remain explicit unknowns.
+- Card ordering is configurable through editor move-up/down buttons or card_order YAML. Default Location precedes Journeys; partial/duplicate/unknown entries are normalized.
+- Energy graphs precede text metrics. Security uses an attributed top-down GLB still, matching appearance when the live renderer is available; the bundled still works without WebGL. The image is static and opening states remain in surrounding indicators.
+- Local 17 frontend unit tests and desktop/tablet/mobile browser checks passed. New browser assertions cover editor reorder events, default order, same-row summary, graph-before-details layout and decoded portrait model image with no extra animation canvas. Final CI build and v1.2.6b2 publication are pending.

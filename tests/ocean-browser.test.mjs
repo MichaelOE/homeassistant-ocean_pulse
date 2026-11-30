@@ -90,6 +90,45 @@ try {
       "No horizontal page overflow",
     );
     assert.equal(await card.locator(".chart svg").count(), 4);
+    assert.deepEqual(
+      await card
+        .locator(".grid > .section")
+        .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))),
+      ["Energy", "Security", "Climate", "Location", "Journeys", "Diagnostics"],
+    );
+    assert.equal(
+      await card
+        .locator(".battery-summary .summary-status .action-icon")
+        .count(),
+      3,
+    );
+    assert.equal(
+      await card
+        .locator(".energy")
+        .evaluate(
+          (el) =>
+            el.querySelector(".history").getBoundingClientRect().bottom <=
+            el.querySelector(".energy-details").getBoundingClientRect().top,
+        ),
+      true,
+    );
+    await card.locator(".security-model").evaluate((img) => img.decode());
+    assert.equal(
+      await card
+        .locator(".security-model")
+        .evaluate((img) => img.naturalHeight > img.naturalWidth),
+      true,
+    );
+    assert.equal(await card.locator(".security canvas").count(), 0);
+    assert.equal(
+      await card.locator(".battery-summary").evaluate((el) => {
+        const a = el.querySelector(".soc").getBoundingClientRect(),
+          b = el.querySelector(".summary-statuses").getBoundingClientRect();
+        return a.right <= b.left + 1 && a.top < b.bottom && b.top < a.bottom;
+      }),
+      true,
+    );
+
     assert.equal(await card.locator(".demo-map").count(), 1);
     await checkSeatColours(card);
     assert.equal(
@@ -350,6 +389,31 @@ try {
         .count(),
       1,
     );
+    await page.evaluate(() => {
+      const c = document.querySelector("#card"),
+        editor = document.createElement("ocean-control-centre-editor");
+      editor.id = "order-editor";
+      document.body.append(editor);
+      editor.setConfig(c.cfg);
+      editor.addEventListener("config-changed", (e) => {
+        c.cfg = { ...e.detail.config };
+        c.render();
+      });
+    });
+    const editor = page.locator("#order-editor");
+    await editor
+      .getByRole("button", { name: "Move location up", exact: true })
+      .click();
+    assert.deepEqual(
+      await card
+        .locator(".grid > .section")
+        .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))),
+      ["Energy", "Security", "Location", "Climate", "Journeys", "Diagnostics"],
+    );
+    await editor
+      .getByRole("button", { name: "Move location down", exact: true })
+      .click();
+    await page.evaluate(() => document.querySelector("#order-editor").remove());
     // Layout follows driving position.
     for (const steering of ["lhd", "rhd"]) {
       await page.evaluate((steering) => {
