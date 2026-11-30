@@ -62,7 +62,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(python -c 'import json; print(json.load(open("custom_components/ocean_pulse/manifest.json"))["version"])')
-          test "$version" = "1.2.6b3"
+          test "$version" = "1.2.6b4"
           gh release create "v$version" \
             --target "$(git rev-parse HEAD)" \
             --title "Ocean Control Centre v$version — test prerelease" \

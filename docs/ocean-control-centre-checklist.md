@@ -104,6 +104,11 @@ Final screenshot QA refinement: corrected heated-seat icon colour specificity so
 
 - Up/down arrows at each section’s bottom-right reorder visible sections immediately. Boundary buttons are disabled. Layout is saved locally per browser/dashboard/configured vehicle/editor order, with session behavior if storage is unavailable. Shared order remains configurable in the HA editor.
 - HA layout preview hides standalone demo settings and preserves a synthetic-data label. No real vehicle commands or HA instance changes were made.
-- Local live reorder persistence/browser checks passed at desktop/tablet/mobile sizes; 18 frontend unit tests passed. Reorder controls are compact 24px arrows positioned in the existing card corner. The HA layout preview exposes the actual custom card editor through a settings cog, with simulation controls hidden. Final CI and v1.2.6b3 publication are pending.
+- Local live reorder persistence/browser checks passed at desktop/tablet/mobile sizes; 18 frontend unit tests passed. Reorder controls are compact 24px arrows positioned in the existing card corner. The HA layout preview exposes the actual custom card editor through a settings cog, with simulation controls hidden. [Build 46348225861](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46348225861) and [validation 46348225854](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46348225854) passed and v1.2.6b3 was published.
 
 - Model visual feedback: confirmed known-state unlock transitions flash both indicator materials twice; locking flashes once. Initial/unknown states do not trigger feedback, and no vehicle hazard command is sent.
+
+## Immediate lock feedback
+
+- Lock/unlock effects now begin on the confirmed request, before awaiting service or telemetry, rather than replaying on the later state change. The three lock readouts spin and show Locking…/Unlocking… while awaiting fresh target-state telemetry, with a 60-second limit. Failure/cancellation/lifecycle paths clear pending state; timeout does not change reported state.
+- Twenty frontend unit tests pass, including pre-response feedback, target-state acknowledgement, failure/cancellation and deterministic timeout behavior. Browser checks cover exact flash counts, pending indicators and acknowledgement. Final v1.2.6b4 CI and publication pending.

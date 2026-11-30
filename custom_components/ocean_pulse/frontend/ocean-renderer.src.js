@@ -156,19 +156,11 @@ export class OceanRenderer {
     const changed =
       values.colour !== this.values.colour ||
       values.wheel !== this.values.wheel;
-    const previousLock = this.values.handles;
-    if (
-      [0, 1].includes(previousLock) &&
-      [0, 1].includes(values.handles) &&
-      previousLock !== values.handles
-    ) {
-      this.lockFlash = {
-        start: performance.now(),
-        count: values.handles === 1 ? 2 : 1,
-      };
-    }
     this.values = values;
     if (changed && this.asset) this.applyAppearance();
+  }
+  flashLocks(count) {
+    this.lockFlash = { start: performance.now(), count: count === 2 ? 2 : 1 };
   }
   applyAppearance() {
     const hex = /^#[0-9a-f]{6}$/i.test(this.values.colour)

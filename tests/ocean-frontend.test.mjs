@@ -11,7 +11,15 @@ const source = readFileSync(path, "utf8")
   .replaceAll("import.meta.url", '"http://localhost/card.js"')
   .replace("import.meta.url", '"http://localhost/card.js"')
   .replace("import.meta.url", '"http://localhost/card.js"');
+const scheduled = [];
 const sandbox = {
+  setTimeout: (fn, delay) => {
+    scheduled.push({ fn, delay });
+    return scheduled.length;
+  },
+  clearTimeout: (id) => {
+    if (scheduled[id - 1]) scheduled[id - 1].cleared = true;
+  },
   HTMLElement: class {},
   customElements: { get() {}, define() {} },
   window: {},
@@ -487,4 +495,94 @@ test("live ordering skips hidden Location and rejects boundary moves", () => {
     "diagnostics",
   ]);
   assert.equal(c.rendered, true);
+});
+
+test("lock feedback starts before service response and waits for new target telemetry", async () => {
+  const c = commandCard();
+  let raw = "off",
+    stamp = "old",
+    done;
+  const flashes = [];
+  c.state = () => ({ state: raw, last_updated: stamp });
+  c.twin = { flashLocks: (n) => flashes.push(n) };
+  for (const method of [
+    "clearLockRequest",
+    "beginLockRequest",
+    "syncLockRequest",
+  ])
+    c[method] = (...args) =>
+      OceanControlCentre.prototype[method].call(c, ...args);
+  c.render = () => c.syncLockRequest();
+  sandbox.window.confirm = () => true;
+  c._hass.callService = () => {
+    assert.deepEqual(flashes, [2]);
+    assert.equal(c.lockPending.expected, 1);
+    return new Promise((resolve) => (done = resolve));
+  };
+  const request = OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "doors_unlock",
+    "Unlock",
+    "press",
+  );
+  assert.equal(c.lockPending.expected, 1);
+  done();
+  await request;
+  assert.equal(
+    c.lockPending.expected,
+    1,
+    "Submission is not state confirmation",
+  );
+  stamp = "fresh-but-still-locked";
+  c.syncLockRequest();
+  assert.ok(c.lockPending);
+  raw = "on";
+  stamp = "confirmed";
+  c.syncLockRequest();
+  assert.equal(c.lockPending, null);
+  c.beginLockRequest("doors_lock");
+  assert.deepEqual(flashes, [2, 1]);
+  const timer = scheduled.at(-1);
+  assert.equal(timer.delay, 60000);
+  timer.fn();
+  assert.equal(c.lockPending, null);
+  assert.match(c.notice, /60 seconds/);
+  assert.equal(raw, "on", "Timeout does not invent a locked state");
+});
+test("failed and cancelled lock requests do not leave pending indicators", async () => {
+  const c = commandCard();
+  c.state = () => ({ state: "off", last_updated: "old" });
+  const flashes = [];
+  c.twin = { flashLocks: (n) => flashes.push(n) };
+  for (const method of [
+    "clearLockRequest",
+    "beginLockRequest",
+    "syncLockRequest",
+  ])
+    c[method] = (...args) =>
+      OceanControlCentre.prototype[method].call(c, ...args);
+  sandbox.window.confirm = () => false;
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "doors_unlock",
+    "Unlock",
+    "press",
+  );
+  assert.equal(flashes.length, 0);
+  sandbox.window.confirm = () => true;
+  c._hass.callService = async () => {
+    throw Error("test");
+  };
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "doors_unlock",
+    "Unlock",
+    "press",
+  );
+  assert.deepEqual(flashes, [2]);
+  assert.equal(c.lockPending, null);
+  assert.match(c.notice, /Command failed/);
 });

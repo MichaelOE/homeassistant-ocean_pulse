@@ -183,6 +183,9 @@
       const config = {
         type: "custom:ocean-control-centre",
         demo: true,
+        demo_lock_delay: new URLSearchParams(location.search).has("ha")
+          ? 1500
+          : 0,
         remote_controls: true,
         enable_3d: true,
         colour: "#a5adb6",

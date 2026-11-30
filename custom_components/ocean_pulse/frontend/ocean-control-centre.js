@@ -287,6 +287,7 @@ class OceanControlCentre extends HTMLElement {
     this.generation = 0;
   }
   setConfig(c) {
+    this.clearLockRequest();
     this.cfg = { ...defaults, ...c };
     this.localCardOrder = null;
     try {
@@ -313,6 +314,7 @@ class OceanControlCentre extends HTMLElement {
   set hass(h) {
     const first = !this._hass;
     this._hass = h;
+    this.syncLockRequest();
     if (first || !this.loaded) this.discover();
     if (this.shadowRoot.activeElement?.tagName !== "SELECT") this.render();
     else this.syncTwin();
@@ -320,6 +322,7 @@ class OceanControlCentre extends HTMLElement {
     this.loadHistory();
   }
   disconnectedCallback() {
+    this.clearLockRequest();
     this.disposeTwin();
     this.historyToken++;
     this.historyLoading = false;
@@ -512,9 +515,58 @@ class OceanControlCentre extends HTMLElement {
         : "")
     );
   }
+  clearLockRequest() {
+    if (this.lockPendingTimer) clearTimeout(this.lockPendingTimer);
+    this.lockPendingTimer = null;
+    this.lockPending = null;
+  }
+  beginLockRequest(key) {
+    if (!["doors_lock", "doors_unlock"].includes(key)) return;
+    this.clearLockRequest();
+    const state = this.state("LOCK_STATUS");
+    this.lockPending = {
+      expected: key === "doors_unlock" ? 1 : 0,
+      baseline: state?.state,
+      stamp: state?.last_updated,
+    };
+    this.twin?.flashLocks(key === "doors_unlock" ? 2 : 1);
+    this.lockPendingTimer = setTimeout(() => {
+      if (!this.lockPending) return;
+      this.clearLockRequest();
+      this.notice =
+        "No updated lock status received within 60 seconds. Check the vehicle status before retrying.";
+      this.render();
+    }, 60000);
+  }
+  syncLockRequest() {
+    if (!this.lockPending) return;
+    const state = this.state("LOCK_STATUS"),
+      pending = this.lockPending;
+    if (
+      flagValue(state) === pending.expected &&
+      (state?.state !== pending.baseline ||
+        state?.last_updated !== pending.stamp)
+    )
+      this.clearLockRequest();
+  }
   async command(domain, key, label, service) {
-    if (this.busy || !this.cfg.remote_controls) return;
+    if (
+      this.busy ||
+      (this.lockPending && key.startsWith("doors_")) ||
+      !this.cfg.remote_controls
+    )
+      return;
     if (this.cfg.demo) {
+      if (key.startsWith("doors_")) {
+        this.beginLockRequest?.(key);
+        this.render();
+        const generation = this.generation;
+        if (this.cfg.demo_lock_delay)
+          await new Promise((resolve) =>
+            setTimeout(resolve, this.cfg.demo_lock_delay),
+          );
+        if (generation !== this.generation) return;
+      }
       const states = { ...(this.cfg.demo_states || {}) };
       const simulated = {
         doors_lock: ["LOCK_STATUS", "off"],
@@ -563,6 +615,7 @@ class OceanControlCentre extends HTMLElement {
       device = this.device;
     if (!window.confirm(label + "? This sends a command to your vehicle."))
       return;
+    this.beginLockRequest?.(key);
     this.busy = true;
     this.notice = "Sending " + label + "…";
     this.render();
@@ -573,6 +626,7 @@ class OceanControlCentre extends HTMLElement {
         "Command submitted. Check vehicle telemetry for confirmation.";
     } catch (e) {
       if (generation !== this.generation || device !== this.device) return;
+      this.clearLockRequest?.();
       this.notice =
         "Command failed. Check the integration and try again manually.";
     } finally {
@@ -762,7 +816,14 @@ class OceanControlCentre extends HTMLElement {
   visualReadout(key, label, icon, css = "") {
     const id = this.state(key)?.entity_id,
       value = this.value(key),
-      shown = value === "—" ? "Unknown" : value;
+      shown =
+        key === "LOCK_STATUS" && this.lockPending
+          ? this.lockPending.expected
+            ? "Unlocking…"
+            : "Locking…"
+          : value === "—"
+            ? "Unknown"
+            : value;
     const tone = ["Open", "Unlocked"].includes(value)
       ? "is-alert"
       : ["Closed", "Locked"].includes(value)
@@ -771,7 +832,7 @@ class OceanControlCentre extends HTMLElement {
           ? "is-active"
           : "";
     const tag = id ? "button" : "div";
-    return `<${tag} class="visual-readout ${tone} ${css}" ${id ? `data-detail="${esc(id)}"` : 'role="group"'} aria-label="${esc(label + ": " + shown)}">${controlIcon(icon, key.startsWith("SEAT_HEAT_") ? { Off: 0, Low: 1, Medium: 2, High: 3 }[value] : null)}<span class="readout-copy"><span>${esc(label)}</span><strong>${esc(shown)}</strong></span></${tag}>`;
+    return `<${tag} class="visual-readout ${tone} ${css} ${key === "LOCK_STATUS" && this.lockPending ? "is-pending" : ""}" ${key === "LOCK_STATUS" && this.lockPending ? 'aria-busy="true"' : ""} ${id ? `data-detail="${esc(id)}"` : 'role="group"'} aria-label="${esc(label + ": " + shown)}">${controlIcon(icon, key.startsWith("SEAT_HEAT_") ? { Off: 0, Low: 1, Medium: 2, High: 3 }[value] : null)}<span class="readout-copy"><span>${esc(label)}</span><strong>${esc(shown)}</strong></span></${tag}>`;
   }
   climate() {
     const seat = (key, label, setpoint) => {
@@ -837,12 +898,20 @@ class OceanControlCentre extends HTMLElement {
       charge,
     );
     const badge = (key, icon, label, title, target, tone = "") =>
-      `<button class="summary-status ${tone}" data-nav="${target}" data-control="nav-${key}" aria-label="${title}" title="${esc(label)}">${controlIcon(icon)}<span>${esc(label)}</span></button>`;
+      `<button class="summary-status ${tone} ${key === "security" && this.lockPending ? "is-pending" : ""}" ${key === "security" && this.lockPending ? 'aria-busy="true"' : ""} data-nav="${target}" data-control="nav-${key}" aria-label="${title}" title="${esc(label)}">${controlIcon(icon)}<span>${esc(label)}</span></button>`;
     return (
       badge(
         "security",
         lock === null ? "unknown" : lock ? "unlock" : "lock",
-        lock === null ? "Unknown" : lock ? "Unlocked" : "Locked",
+        this.lockPending
+          ? this.lockPending.expected
+            ? "Unlocking…"
+            : "Locking…"
+          : lock === null
+            ? "Unknown"
+            : lock
+              ? "Unlocked"
+              : "Locked",
         "View lock and door security details",
         "security",
         lock === null ? "" : lock ? "is-alert" : "is-secure",
@@ -974,7 +1043,13 @@ class OceanControlCentre extends HTMLElement {
             ? "doors_lock"
             : "doors_unlock"
         : key;
-      return `<button class="quick-action ${active ? "is-active" : ""} ${lockTone}" ${domain === "switch" ? 'data-steer="' + extra + '"' : 'data-key="' + key + '"'} data-control="${key.startsWith("cabin_") ? "climate" : key.startsWith("doors_") ? "locks" : key}" data-label="${esc(label)}" aria-label="${esc(label)}" ${this.busy || !this.controlAvailable(domain, key) ? "disabled" : ""}>${controlIcon(iconKey)}<span class="action-label">${esc(label)}</span></button>`;
+      const pending = key.startsWith("doors_") && this.lockPending;
+      const shownLabel = pending
+        ? this.lockPending.expected
+          ? "Unlocking…"
+          : "Locking…"
+        : label;
+      return `<button class="quick-action ${active ? "is-active" : ""} ${lockTone} ${pending ? "is-pending" : ""}" ${pending ? 'aria-busy="true"' : ""} ${domain === "switch" ? 'data-steer="' + extra + '"' : 'data-key="' + key + '"'} data-control="${key.startsWith("cabin_") ? "climate" : key.startsWith("doors_") ? "locks" : key}" data-label="${esc(label)}" aria-label="${esc(shownLabel)}" ${this.busy || pending || !this.controlAvailable(domain, key) ? "disabled" : ""}>${controlIcon(iconKey)}<span class="action-label">${esc(shownLabel)}</span></button>`;
     };
     const climate = flagValue(this.state("CLIMATE_ON")),
       lock = flagValue(this.state("LOCK_STATUS"));
@@ -1043,6 +1118,7 @@ class OceanControlCentre extends HTMLElement {
     const focused = this.shadowRoot.activeElement;
     const focusKey = focused?.dataset?.control || focused?.dataset?.key;
     const focusId = focused?.id;
+    this.syncLockRequest();
     const percent = numeric(this.state("SOC"));
     const name = this.cfg.demo
       ? "Demo Ocean"
@@ -1259,6 +1335,7 @@ class OceanControlCentre extends HTMLElement {
     this.shadowRoot
       .querySelector("#vehicle")
       ?.addEventListener("change", (e) => {
+        this.clearLockRequest();
         this.disposeTwin();
         this.device = e.target.value || null;
         this.history = {};

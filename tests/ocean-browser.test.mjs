@@ -88,10 +88,10 @@ try {
         const values = { ...twin.values, handles: 0 };
         twin.update(values);
         twin.lockFlash = null;
-        twin.update({ ...values, handles: 1 });
+        twin.flashLocks(2);
         let start = twin.lockFlash.start;
         const unlock = [50, 300, 490, 750, 950].map((ms) => signal(start + ms));
-        twin.update(values);
+        twin.flashLocks(1);
         start = twin.lockFlash.start;
         const lock = [50, 300, 490].map((ms) => signal(start + ms));
         twin.update({ ...values, handles: null });
@@ -650,6 +650,36 @@ try {
   assert.deepEqual(await live.evaluate(() => window.serviceCalls), [
     ["button", "press", { entity_id: "button.renamed_doors_unlock_a" }],
   ]);
+  assert.equal(
+    await card.locator('[data-control="locks"]').getAttribute("aria-busy"),
+    "true",
+  );
+  assert.equal(
+    await card
+      .locator('[data-control="nav-security"]')
+      .getAttribute("aria-busy"),
+    "true",
+  );
+  assert.equal(await card.locator(".security-lock .is-pending").count(), 1);
+  await live.evaluate(() => {
+    const c = document.querySelector("#card"),
+      id = c.id("binary_sensor", "LOCK_STATUS");
+    window.mockHass.states[id] = {
+      ...window.mockHass.states[id],
+      state: "on",
+      last_updated: new Date().toISOString(),
+    };
+    c.hass = window.mockHass;
+  });
+  assert.equal(
+    await card.locator(".is-pending").count(),
+    0,
+    "Confirmed telemetry stops all lock spinners",
+  );
+  assert.equal(
+    await card.getByRole("button", { name: "Lock", exact: true }).count(),
+    1,
+  );
   // Telemetry changes the next action even while a control retains focus.
   await live.evaluate(() => {
     const c = document.querySelector("#card");

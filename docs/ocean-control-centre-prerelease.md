@@ -1,6 +1,6 @@
-# Ocean Control Centre — v1.2.6b3
+# Ocean Control Centre — v1.2.6b4
 
-Third full-package test prerelease on the jdebardi fork. Includes the locally bundled 3D dashboard, vehicle controls, visual climate/security panels, energy history, native HA map support and automatic dashboard resource registration.
+Fourth full-package test prerelease on the jdebardi fork. Includes the locally bundled 3D dashboard, vehicle controls, visual climate/security panels, energy history, native HA map support and automatic dashboard resource registration.
 
 ## Changes in this prerelease
 
@@ -13,7 +13,7 @@ Third full-package test prerelease on the jdebardi fork. Includes the locally bu
 
 1. Back up Home Assistant. If switching from the upstream repository, use this fork as the replacement source for the existing OceanPulse integration; do not attempt to run both copies. Keep the existing HA integration/device configuration.
 2. Add https://github.com/jdebardi/homeassistant-ocean_pulse as an Integration custom repository in HACS.
-3. Enable beta/prerelease versions in HACS and download v1.2.6b3. Restart Home Assistant.
+3. Enable beta/prerelease versions in HACS and download v1.2.6b4. Restart Home Assistant.
 4. Remove any previous standalone /local/ocean-control-centre/ocean-control-centre.js resource before loading the packaged card.
 5. In storage-managed dashboards, check Resources for /ocean_pulse_frontend/ocean-control-centre.js (JavaScript module), which should be registered automatically. Refresh the browser and add the Ocean Control Centre card. Select your existing vehicle, disable demo mode and initially leave remote controls disabled.
 
@@ -29,4 +29,4 @@ The integration ZIP is a complete manual-install alternative. The standalone ZIP
 
 The standalone demo has an HA layout preview at `demo.html?ha=1`, which replaces demo settings with a settings cog to demonstrate the same custom editor used in HA, while clearly marking synthetic data. The HA installation has no Demo settings button.
 
-- Model visual feedback: confirmed known-state unlock transitions flash both indicator materials twice; locking flashes once. Initial/unknown states do not trigger feedback, and no vehicle hazard command is sent.
+- Model visual feedback begins immediately when a lock/unlock request is confirmed: two flashes for unlocking, one for locking. The action, summary lock indicator and Security readout show Locking… or Unlocking… and spin for up to 60 seconds, clearing on fresh target-state telemetry, failure or timeout. The underlying reported state is not changed optimistically. No vehicle hazard command is sent. The HA layout preview simulates a short telemetry delay to demonstrate the pending state.
