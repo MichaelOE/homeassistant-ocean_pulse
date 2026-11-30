@@ -122,12 +122,16 @@ Final screenshot QA refinement: corrected heated-seat icon colour specificity so
 ## HA preview header refinement
 
 - Removed the redundant HA-layout banner from the standalone HA preview. The settings cog now occupies a slotted header position beside the connection pill; that preview shortcut is not added to the actual HA dashboard editor. The ordinary synthetic demo retains its safety label.
-- Focused phone/tablet/desktop header checks verify no horizontal overflow, cog adjacency, centred pill content and hidden banner. Final b6 CI and publication pending.
+- Focused phone/tablet/desktop header checks verify no horizontal overflow, cog adjacency, centred pill content and hidden banner. Combined verification is recorded in the final b7 result below.
 
 - Added a Home/Away/Unknown summary icon from the existing device tracker state, linking to the Location section. Named zones outside Home count as Away; unavailable tracker states remain Unknown. Jumping to a hidden Location section reveals it without enabling external map tiles automatically.
 
 ## RHD/LHD seat control placement
 
-- Top seat controls now follow the same RHD/LHD ordering as climate indicators. On phones, the seat controls are explicitly paired on one row, with boot/steering occupying the preceding row. Browser checks cover both driving positions at all three viewport widths. Final b7 verification and publication pending.
+- Top seat controls now follow the same RHD/LHD ordering as climate indicators. On phones, the seat controls are explicitly paired on one row, with boot/steering occupying the preceding row. Browser checks cover both driving positions at all three viewport widths. Combined verification is recorded in the final b7 result below.
 
 - Climate On/Off/Unknown joins the compact summary indicators and navigates to the Climate card. Five indicators fit alongside battery percentage, with tighter spacing on narrow phones.
+
+## Final verified b7 prerelease
+
+[Build 46350660566](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46350660566) passed all 24 frontend unit tests, registration tests, browser checks, build, packaging and publication. [Validation 46350660619](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46350660619) passed HACS and Hassfest. [v1.2.6b7](https://github.com/jdebardi/homeassistant-ocean_pulse/releases/tag/v1.2.6b7) is published from 007370c with complete integration/standalone ZIPs and checksums. Release asset digests, inner checksums, ZIP integrity and manifest version were verified. Exact final CI screenshots and packages are saved in outputs. Local browser checks also passed all interactions, and focused header/summary fit checks passed at 320/390/768/1440px. Real HA installation and vehicle commands remain user acceptance work; this development session made no real HA or vehicle changes.
