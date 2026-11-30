@@ -4,8 +4,6 @@
 
 The integrated package is the original Ocean Pulse component (`ocean_pulse`) plus the dashboard. Update an existing paired installation through its owning repository; keep its HA config entry. After restart, UI setup registers `/ocean_pulse_frontend/ocean-control-centre.js` and creates an editable Ocean dashboard/card. No second integration or pairing is required. Fresh installations follow README's normal Ocean Pulse pairing flow.
 
-The `ocean_control_centre` component in historical b8–b11 fork releases was temporary parallel test packaging. b12 is a different domain and cannot be installed as an update into that test repository entry. Keep the paired Ocean Pulse entry and credentials. Remove only the independent test package/config entry and old resource after preserving any card settings you want to copy; then update the original integration through its owning repository when the upstream integrated release is available. Do not uninstall a paired backend to bypass Marketplace directory ownership. Existing test dashboards are not silently overwritten; remove them yourself if no longer needed, or retain them while the new dashboard takes a free URL suffix. Load just one copy of the card module.
-
 ## Synthetic development checks
 
 Serve `custom_components/ocean_pulse/frontend` on 127.0.0.1:8766. `demo.html` includes simulation tools; `demo.html?ha=1` shows the HA layout. They use synthetic telemetry only. npm test runs frontend unit checks; Python unittest discovery covers setup, registration and dashboard preservation; npm run test:browser exercises desktop/tablet/mobile visuals, controls and map lifecycle/scroll with stand-ins. No browser stand-in substitutes for testing a newly installed release in real HA.

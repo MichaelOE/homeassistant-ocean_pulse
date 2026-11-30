@@ -1,10 +1,10 @@
-# Integrated dashboard handoff checklist
+# Dashboard maintainer checklist
 
-- b11 frontend, map lifecycle fix and browser regression suite transferred into original ocean_pulse component.
-- No temporary ocean_control_centre component, empty pairing flow or independent package publisher included.
-- Backend pairing/polling/token/entity code preserved; __init__ adds optional UI setup/unload lifecycle hooks, manifest adds Lovelace dependency/version.
-- Native editable dashboard/resource setup copied from tested wrapper and adapted to original domain/route. Config metadata merges existing pairing data.
-- README, architecture, migration/testing, release guide, b12 release notes and AGENTS.md describe the integrated package. README excludes beta chronology and fork-specific installation instructions.
-- One generic Actions workflow gates release publication on HACS, Hassfest, frontend/Python/browser checks and both distributions. No fork guard, hard-coded beta, PAT or vehicle credential.
-- Local checks: 24 frontend unit tests and 15 Python UI tests passed. Integrated candidate Actions run [46359974660](https://github.com/jdebardi/homeassistant-ocean_pulse/actions/runs/46359974660) passed HACS, Hassfest, reproducible asset comparison, full browser checks and packaging. Original backend files were compared with upstream c67cff1 and verified unchanged except optional UI lifecycle hooks and manifest dependencies/version. Main publication is gated on the same checks.
-- Live HA integrated-package migration and real-car commands have not been tested or performed by this handoff. Keep paired Ocean Pulse installed. Upstream PR submission remains a separate maintainer/user action.
+- Distribution includes the original ocean_pulse component, dashboard frontend, native UI setup modules and locally bundled licensed assets.
+- Preserve backend pairing, token rotation, polling and entity/service identities when changing dashboard setup.
+- Register the card resource before creating the native editable dashboard. Merge UI metadata with existing config entry data; preserve edits, deletion and occupied URLs.
+- Keep README focused on product behaviour and installation. Keep architecture, testing, releasing and AGENTS.md instructions aligned with the implementation.
+- One generic Actions workflow gates publication on HACS, Hassfest, reproducible asset comparison, frontend/Python/browser checks and both distributions. Keep versions in the manifest and publication write permission confined to the trusted main release job.
+- Run frontend unit tests and Python UI tests; inspect full browser checks for desktop/tablet/mobile, map lifecycle/camera/scroll preservation and confirmed command behaviour. Test with synthetic data by default.
+- Check release archive integrity, manifest/domain, local model/renderer, licences and SHA256SUMS.
+- Complete installed-HA acceptance separately from synthetic browser testing. Keep existing paired configuration and obtain explicit approval before any real vehicle command.

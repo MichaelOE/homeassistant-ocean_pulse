@@ -81,7 +81,10 @@ jobs:
           version=$(python3 -c 'import json; print(json.load(open("custom_components/ocean_pulse/manifest.json"))["version"])')
           tag="v$version"
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo "$tag already published; leaving its tag and assets unchanged."
+            if test -f "docs/releases/$version.md"; then
+              gh release edit "$tag" --notes-file "docs/releases/$version.md"
+            fi
+            echo "$tag already published; its tag and assets are unchanged."
             exit 0
           fi
           if test -n "$(git ls-remote --tags origin "refs/tags/$tag")"; then

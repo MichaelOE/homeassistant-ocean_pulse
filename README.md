@@ -47,7 +47,7 @@ remote_controls: true
 enable_3d: true
 ```
 
-Avoid loading a second copy of the card from `/local/…` or the temporary test resource. For theme selection, open your HA profile and choose light, dark or automatic in the Theme controls.
+Avoid loading a second copy of the card from `/local/…` or another resource URL. For theme selection, open your HA profile and choose light, dark or automatic in the Theme controls.
 
 ## Supported remote actions
 
@@ -75,6 +75,6 @@ python3 -m http.server 8766 --bind 127.0.0.1 --directory custom_components/ocean
 npm run test:browser
 ```
 
-See the [release and maintainer guide](docs/releasing.md), [dashboard architecture](docs/ocean-control-centre.md), [testing/migration guide](docs/ocean-control-centre-testing.md) and [AI contributor instructions](AGENTS.md). GitHub Actions validates, builds and packages the integration and standalone preview before publishing a new manifest version from main. Prerelease versions remain prereleases.
+See the [release and maintainer guide](docs/releasing.md), [dashboard architecture](docs/ocean-control-centre.md), [testing guide](docs/ocean-control-centre-testing.md) and [AI contributor instructions](AGENTS.md). GitHub Actions validates, builds and packages the integration and standalone preview before publishing a new manifest version from main. Prerelease versions remain prereleases.
 
 Model and renderer assets are bundled locally. Preserve [NOTICE](NOTICE), [LICENSE](LICENSE) and the [asset licences and sources](custom_components/ocean_pulse/frontend/ASSET-NOTICES.md).
