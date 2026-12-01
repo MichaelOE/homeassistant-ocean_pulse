@@ -1,0 +1,44 @@
+name: Track model releases
+
+on:
+  schedule:
+    - cron: '23 7 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/model-releases.yml
+      - .github/model-release-reviews.json
+      - scripts/update-model-releases.py
+      - custom_components/ocean_pulse/frontend/ASSET-NOTICES.md
+
+permissions:
+  contents: read
+
+concurrency:
+  group: model-release-tracker-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update-review-list:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check model releases
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/update-model-releases.py
+      - name: Save changed review list
+        run: |
+          if git diff --quiet -- docs/model-release-review.md; then
+            echo "No new model release information."
+            exit 0
+          fi
+          git add docs/model-release-review.md
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'docs: refresh model release review list'
+          git push

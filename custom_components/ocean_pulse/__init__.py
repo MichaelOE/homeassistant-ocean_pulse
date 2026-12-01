@@ -159,14 +159,14 @@ class OceanPulseCoordinator(DataUpdateCoordinator):
         entry.async_on_unload(self._command_polling.cancel)
 
     @callback
-    def async_begin_command_polling(self) -> None:
+    def async_begin_command_polling(self, key: str | None = None) -> None:
         """Poll every 10 seconds for 120 seconds after an accepted command."""
-        self._command_polling.start()
+        self._command_polling.start(key)
 
     @callback
-    def async_end_command_polling(self) -> None:
-        """Return to the normal interval once a command has taken effect."""
-        self._command_polling.cancel()
+    def async_end_command_polling(self, key: str) -> None:
+        """Complete one command; retain fast polling while others are pending."""
+        self._command_polling.complete(key)
 
     async def _async_update_data(self):
         """Fetch data from API."""
@@ -181,7 +181,7 @@ class OceanPulseCoordinator(DataUpdateCoordinator):
                 data["device_name"] = raw.get("device_name")
 
                 # The API can keep a finished trip as PAUSED for hours before clearing current_trip, so the clear marks the end; keep the last trip visible
-                if (trip := data.get("current_trip")) is not None:
+                if isinstance(trip := data.get("current_trip"), dict) and trip:
                     # A paused trip keeps its start time, so a new start time also means the last trip has finished, in case the clear was missed
                     if self._last_trip is not None and trip.get(
                         "startedAtMs"
@@ -192,6 +192,7 @@ class OceanPulseCoordinator(DataUpdateCoordinator):
                     if self._last_trip is not None:
                         self._previous_trip = self._last_trip
                     data["current_trip"] = self._last_trip
+                    data["_retained_current_trip"] = True
                 data["previous_trip"] = self._previous_trip
 
                 _LOGGER.debug("Fetched raw data: %s", raw)

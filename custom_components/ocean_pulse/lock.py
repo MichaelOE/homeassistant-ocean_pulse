@@ -57,7 +57,7 @@ class OceanPulseLock(OceanPulseBaseEntity, LockEntity):
             or (self._attr_is_unlocking and not self.is_locked)
         ):
             self._attr_is_locking = self._attr_is_unlocking = False
-            self.coordinator.async_end_command_polling()
+            self.coordinator.async_end_command_polling(self.entity_description.key)
         super()._handle_coordinator_update()
 
     async def async_lock(self, **kwargs: Any) -> None:
@@ -65,7 +65,7 @@ class OceanPulseLock(OceanPulseBaseEntity, LockEntity):
         await self._async_send(self.entity_description.lock_command)
         self._attr_is_locking = True
         self.async_write_ha_state()
-        self.coordinator.async_begin_command_polling()
+        self.coordinator.async_begin_command_polling(self.entity_description.key)
         await self.coordinator.async_request_refresh()
 
     async def async_unlock(self, **kwargs: Any) -> None:
@@ -73,7 +73,7 @@ class OceanPulseLock(OceanPulseBaseEntity, LockEntity):
         await self._async_send(self.entity_description.unlock_command)
         self._attr_is_unlocking = True
         self.async_write_ha_state()
-        self.coordinator.async_begin_command_polling()
+        self.coordinator.async_begin_command_polling(self.entity_description.key)
         await self.coordinator.async_request_refresh()
 
     async def _async_send(self, command: str) -> None:

@@ -54,13 +54,21 @@ class OceanPulseSwitch(OceanPulseBaseEntity, SwitchEntity):
             return self._optimistic_state
         return bool(self.coordinator.data[self.entity_description.state_key])
 
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        value = self.coordinator.data.get(self.entity_description.state_key)
+        return {
+            "command_pending": self._optimistic_state is not None,
+            "reported_state": None if value is None else "on" if value else "off",
+        }
+
     @callback
     def _handle_coordinator_update(self) -> None:
         """Drop the optimistic state once the car reports the requested value."""
         reported = bool(self.coordinator.data.get(self.entity_description.state_key))
-        if reported == self._optimistic_state:
+        if self.available and reported == self._optimistic_state:
             self._optimistic_state = None
-            self.coordinator.async_end_command_polling()
+            self.coordinator.async_end_command_polling(self.entity_description.key)
         super()._handle_coordinator_update()
 
     async def async_turn_on(self, **kwargs: Any) -> None:
@@ -92,7 +100,7 @@ class OceanPulseSwitch(OceanPulseBaseEntity, SwitchEntity):
         # The car can take a few polls to report the new state, so stop the toggle snapping back
         self._optimistic_state = desired
         self.async_write_ha_state()
-        self.coordinator.async_begin_command_polling()
+        self.coordinator.async_begin_command_polling(self.entity_description.key)
         await self.coordinator.async_request_refresh()
 
 

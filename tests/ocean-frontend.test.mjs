@@ -148,8 +148,8 @@ test("real controls require confirmation and use exact resolved target", async (
     confirmations = 0;
   c._hass.callService = async (d, s, target) => {
     calls++;
-    assert.equal(d, "button");
-    assert.equal(s, "press");
+    assert.equal(d, "lock");
+    assert.equal(s, "unlock");
     assert.equal(target.entity_id, "button.renamed");
   };
   sandbox.window.confirm = () => {
@@ -336,20 +336,34 @@ test("quick controls use reported state to choose one action per function", () =
       ({ SEAT_HEAT_DRIVER: "Off", SEAT_HEAT_PASSENGER: "High" })[k] || "—",
     controlAvailable: () => true,
   };
-  const html = OceanControlCentre.prototype.quickControls.call(c);
-  assert.match(html, /data-key="cabin_climate_off"/);
-  assert.doesNotMatch(html, /data-key="cabin_temperature_15"/);
+  const html = OceanControlCentre.prototype.quickControls.call(
+    Object.assign(c, {
+      climateDuration: OceanControlCentre.prototype.climateDuration,
+    }),
+  );
+  assert.match(html, /data-key="cabin_climate_option:Off"/);
+  assert.doesNotMatch(html, /data-key="cabin_climate_option:15 min"/);
   assert.match(html, /data-key="doors_unlock"/);
   assert.doesNotMatch(html, /data-key="doors_lock"/);
-  assert.match(html, /data-key="driver_seat_heat_med"/);
-  assert.doesNotMatch(html, /data-key="driver_seat_heat_off"/);
-  assert.match(html, /data-key="passenger_seat_heat_off"/);
-  assert.doesNotMatch(html, /data-key="passenger_seat_heat_med"/);
+  assert.match(html, /data-key="seat_heat_option:seat_heat_driver:High"/);
+  assert.doesNotMatch(html, /data-key="seat_heat_option:seat_heat_driver:Off"/);
+  assert.match(html, /data-key="seat_heat_option:seat_heat_passenger:Medium"/);
+  assert.doesNotMatch(
+    html,
+    /data-key="seat_heat_option:seat_heat_passenger:Off"/,
+  );
   assert.equal((html.match(/data-steer=/g) || []).length, 1);
   assert.match(html, /data-steer="off"/);
   assert.equal((html.match(/heat-wave is-lit/g) || []).length, 3);
   c.cfg.remote_controls = false;
-  assert.equal(OceanControlCentre.prototype.quickControls.call(c), "");
+  assert.equal(
+    OceanControlCentre.prototype.quickControls.call(
+      Object.assign(c, {
+        climateDuration: OceanControlCentre.prototype.climateDuration,
+      }),
+    ),
+    "",
+  );
 });
 test("unknown quick-control state does not guess lock or climate status", () => {
   const c = {
@@ -358,15 +372,23 @@ test("unknown quick-control state does not guess lock or climate status", () => 
     value: () => "—",
     controlAvailable: () => true,
   };
-  const html = OceanControlCentre.prototype.quickControls.call(c);
+  const html = OceanControlCentre.prototype.quickControls.call(
+    Object.assign(c, {
+      climateDuration: OceanControlCentre.prototype.climateDuration,
+    }),
+  );
   assert.match(html, /data-key="doors_unlock"/);
   assert.match(html, /data-key="doors_lock"/);
-  assert.match(html, /data-key="cabin_climate_off"/);
-  assert.match(html, /data-key="cabin_temperature_15"/);
+  assert.match(html, /data-key="cabin_climate_option:Off"/);
+  assert.match(html, /data-key="cabin_climate_option:15 min"/);
   assert.match(html, /State unknown/);
   assert.doesNotMatch(html, /heat-wave is-lit/);
   c.lockPending = { expected: 1 };
-  const pending = OceanControlCentre.prototype.quickControls.call(c);
+  const pending = OceanControlCentre.prototype.quickControls.call(
+    Object.assign(c, {
+      climateDuration: OceanControlCentre.prototype.climateDuration,
+    }),
+  );
   assert.equal((pending.match(/data-control="locks"/g) || []).length, 1);
   assert.match(pending, /Unlocking…/);
 });
@@ -384,7 +406,11 @@ test("boot action follows confirmed telemetry and demo activation toggles both w
     render() {},
   };
   assert.match(
-    OceanControlCentre.prototype.quickControls.call(c),
+    OceanControlCentre.prototype.quickControls.call(
+      Object.assign(c, {
+        climateDuration: OceanControlCentre.prototype.climateDuration,
+      }),
+    ),
     /data-label="Open boot"/,
   );
   await OceanControlCentre.prototype.command.call(
@@ -396,7 +422,11 @@ test("boot action follows confirmed telemetry and demo activation toggles both w
   );
   assert.equal(c.cfg.demo_states.TRUNK_OPEN[0], "on");
   assert.match(
-    OceanControlCentre.prototype.quickControls.call(c),
+    OceanControlCentre.prototype.quickControls.call(
+      Object.assign(c, {
+        climateDuration: OceanControlCentre.prototype.climateDuration,
+      }),
+    ),
     /data-label="Close boot"/,
   );
   await OceanControlCentre.prototype.command.call(
@@ -409,7 +439,11 @@ test("boot action follows confirmed telemetry and demo activation toggles both w
   assert.equal(c.cfg.demo_states.TRUNK_OPEN[0], "off");
   c.state = () => null;
   assert.match(
-    OceanControlCentre.prototype.quickControls.call(c),
+    OceanControlCentre.prototype.quickControls.call(
+      Object.assign(c, {
+        climateDuration: OceanControlCentre.prototype.climateDuration,
+      }),
+    ),
     /data-label="Activate boot"/,
   );
 });
@@ -520,7 +554,7 @@ test("lock feedback starts before service response and waits for new target tele
   c.render = () => c.syncLockRequest();
   sandbox.window.confirm = () => true;
   let submitted;
-  const started = new Promise(resolve => submitted = resolve);
+  const started = new Promise((resolve) => (submitted = resolve));
   c._hass.callService = () => {
     submitted();
     assert.deepEqual(flashes, [2]);
@@ -721,4 +755,228 @@ test("pending approval blocks duplicate commands and stale approval cannot targe
   await pending;
   assert.equal(calls, 0);
   assert.equal(c.approvalPending, false);
+});
+
+test("climate duration is scoped, remembered and validated against offered options", () => {
+  const stored = new Map();
+  sandbox.localStorage = {
+    getItem: (key) => stored.get(key) ?? null,
+    setItem: (key, value) => stored.set(key, value),
+  };
+  const c = Object.assign(Object.create(OceanControlCentre.prototype), {
+    cfg: { name: "Ocean" },
+    device: "a",
+  });
+  const options = ["5 min", "15 min", "30 min"];
+  assert.equal(c.climateDuration(options), "15 min");
+  c.rememberClimateDuration("30 min");
+  const rebuilt = Object.assign(Object.create(OceanControlCentre.prototype), {
+    cfg: c.cfg,
+    device: "a",
+  });
+  assert.equal(rebuilt.climateDuration(options), "30 min");
+  rebuilt.device = "b";
+  assert.equal(rebuilt.climateDuration(options), "15 min");
+  assert.equal(c.climateDuration(["5 min"]), "5 min");
+  delete sandbox.localStorage;
+});
+
+test("all four seats select exact supported levels without commands in demo", async () => {
+  for (const side of ["driver", "passenger", "rear_left", "rear_right"]) {
+    const c = {
+      cfg: { demo: true, remote_controls: true },
+      render() {},
+      generation: 0,
+    };
+    await OceanControlCentre.prototype.command.call(
+      c,
+      "button",
+      "seat_heat_option:seat_heat_" + side + ":High",
+      "Heat",
+      "press",
+    );
+    assert.equal(
+      c.cfg.demo_states["SEAT_HEAT_" + side.toUpperCase()][0],
+      "High",
+    );
+  }
+});
+
+test("seat select services resolve the chosen vehicle and reject stale options", async () => {
+  let sent = [];
+  const c = commandCard();
+  c.id = (domain, key) =>
+    domain === "select" && key === "seat_heat_rear_left"
+      ? "select.renamed_rear_a"
+      : null;
+  c._hass.states = {
+    "select.renamed_rear_a": {
+      state: "Low",
+      attributes: { options: ["Off", "Low", "Medium", "High"] },
+    },
+  };
+  c.requestCommandApproval = async () => true;
+  c._hass.callService = async (...args) => sent.push(args);
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "seat_heat_option:seat_heat_rear_left:High",
+    "Rear left: High",
+    "press",
+  );
+  assert.equal(
+    JSON.stringify(sent),
+    JSON.stringify([
+      [
+        "select",
+        "select_option",
+        { option: "High", entity_id: "select.renamed_rear_a" },
+      ],
+    ]),
+  );
+  c.requestCommandApproval = async () => {
+    c._hass.states["select.renamed_rear_a"].attributes.options = ["Off"];
+    return true;
+  };
+  await OceanControlCentre.prototype.command.call(
+    c,
+    "button",
+    "seat_heat_option:seat_heat_rear_left:High",
+    "Rear left: High",
+    "press",
+  );
+  assert.equal(sent.length, 1);
+});
+
+test("comfort commands wait for actual feedback, reject optimistic updates and clear independently", () => {
+  const values = {
+    SEAT_HEAT_DRIVER: { state: "Off", last_updated: "before", attributes: {} },
+    STEERING_WHEEL_HEAT: {
+      state: "off",
+      last_updated: "before",
+      attributes: {},
+    },
+  };
+  const c = Object.assign(Object.create(OceanControlCentre.prototype), {
+    state: (key) => values[key],
+    render() {},
+  });
+  c.beginComfortRequest("seat_heat_option:seat_heat_driver:High", "press");
+  c.beginComfortRequest("steering_wheel_heat", "turn_on");
+  values.SEAT_HEAT_DRIVER = {
+    state: "High",
+    last_updated: "optimistic",
+    attributes: { command_pending: true },
+  };
+  c.syncComfortRequests();
+  assert.equal(c.comfortPending.size, 2);
+  values.SEAT_HEAT_DRIVER = {
+    state: "High",
+    last_updated: "confirmed",
+    attributes: { command_pending: false },
+  };
+  c.syncComfortRequests();
+  assert.equal(c.comfortPending.has("SEAT_HEAT_DRIVER"), false);
+  assert.equal(c.comfortPending.has("STEERING_WHEEL_HEAT"), true);
+  c.clearComfortRequests();
+  assert.equal(c.comfortPending.size, 0);
+});
+
+test("comfort feedback needs fresh telemetry and handles timeout and submission failure", async () => {
+  const c = Object.assign(Object.create(OceanControlCentre.prototype), {
+    cfg: { remote_controls: true },
+    generation: 1,
+    device: "a",
+    render() {},
+    state: () => ({ state: "on", last_updated: "baseline", attributes: {} }),
+    id: () => "select.climate",
+    requestCommandApproval: async () => true,
+    _hass: {
+      states: {
+        "select.climate": {
+          state: "Off",
+          attributes: { options: ["Off", "15 min"] },
+        },
+      },
+      callService: async () => {
+        throw Error("synthetic");
+      },
+    },
+  });
+  c.beginComfortRequest("cabin_climate_option:15 min", "press");
+  c.syncComfortRequests();
+  assert.equal(c.comfortPending.size, 1);
+  const timer = scheduled.at(-1);
+  assert.equal(timer.delay, 150000);
+  timer.fn();
+  assert.equal(c.comfortPending.size, 0);
+  assert.match(c.notice, /150 seconds/);
+  await c.command(
+    "button",
+    "cabin_climate_option:15 min",
+    "Start climate",
+    "press",
+  );
+  assert.equal(c.comfortPending.size, 0);
+  assert.match(c.notice, /Command failed/);
+});
+
+test("seat and wheel readings use reported metadata instead of optimistic entity state", () => {
+  const c = Object.assign(Object.create(OceanControlCentre.prototype), {
+    cfg: { demo: false },
+    id: () => "select.seat",
+    _hass: {
+      states: {
+        "select.seat": {
+          state: "High",
+          attributes: { reported_state: "Off", command_pending: true },
+        },
+      },
+    },
+  });
+  assert.equal(c.state("SEAT_HEAT_DRIVER").state, "Off");
+});
+
+test("a pending comfort command blocks repeats while another control can be submitted", async () => {
+  const c = Object.assign(Object.create(OceanControlCentre.prototype), {
+    cfg: { remote_controls: true },
+    device: "a",
+    generation: 1,
+    render() {},
+    state: (key) => ({
+      state: key === "STEERING_WHEEL_HEAT" ? "off" : "Off",
+      last_updated: "before",
+      attributes: {},
+    }),
+    id: (domain, key) => domain + "." + key,
+    requestCommandApproval: async () => true,
+    _hass: {
+      states: {
+        "select.seat_heat_driver": {
+          state: "Off",
+          attributes: { options: ["Off", "High"] },
+        },
+        "switch.steering_wheel_heat": { state: "off" },
+      },
+    },
+  });
+  let calls = 0;
+  c._hass.callService = async () => calls++;
+  await c.command(
+    "button",
+    "seat_heat_option:seat_heat_driver:High",
+    "Seat",
+    "press",
+  );
+  await c.command(
+    "button",
+    "seat_heat_option:seat_heat_driver:High",
+    "Seat",
+    "press",
+  );
+  assert.equal(calls, 1);
+  await c.command("switch", "steering_wheel_heat", "Wheel", "turn_on");
+  assert.equal(calls, 2);
+  assert.equal(c.comfortPending.size, 2);
+  c.clearComfortRequests();
 });

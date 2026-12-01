@@ -18,8 +18,14 @@ After updating/restarting and refreshing cached frontend files, verify:
 - Live readings and Recorder history populate; absent data remains unknown or a graph gap.
 - Map opt-in survives refresh; pan/zoom/marker interaction remains stable through several telemetry updates without scrolling the page to the top.
 - Cards stack independently on desktop, in configured order on mobile; reorder controls, RHD/LHD seats and light/dark themes work.
+- Climate duration survives card reload and telemetry updates, defaults to 15 minutes, and falls back if an option is removed. All four seats cycle through only offered levels; RHD swaps the front seats only.
+- Trip sensors retain native values/units through missing payloads, failed polls and HA restart; last_known identifies retained data. A fresh zero replaces old data; sensors with no history remain unavailable.
+- Every comfort command spins while awaiting feedback. Optimistic select/switch writes do not end the pending state; actual reported values do. Check per-command duplicate prevention, failure/timeout cleanup, concurrent command polling and vehicle/config cleanup.
+- Front/rear defrost remains centred for clickable live entity readouts, including on mobile.
 - Real remote commands are tested only with the vehicle owner's explicit approval and a safe context. Confirm cancellation sends nothing; each accepted action sends once; pending feedback ends on fresh telemetry or timeout. Synthetic tests alone do not prove real-car acceptance.
 
 ## Removal
 
 To hide the dashboard, remove its native dashboard/card and module resource as desired. Removing a dashboard does not unpair the car. Uninstalling the full Ocean Pulse integration is separate and may remove paired configuration; do not do that merely to remove its dashboard.
+
+The v3.1.0 window adapter is tested at closed, half and fully lowered positions with both translation and morph weights, independent panes, open doors/hatch, retained unknown input, and neutral security snapshots. Window motion in these tests is synthetic; the current integration has no window status/control binding.
