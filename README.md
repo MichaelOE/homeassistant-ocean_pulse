@@ -1,6 +1,6 @@
 # Ocean Pulse — Fisker Ocean integration and dashboard
 
-Home Assistant integration for Fisker Ocean vehicles using the Ocean Pulse aftermarket device (formerly My Fisker). It provides vehicle sensors, location and supported remote commands, plus the **Ocean Control Centre** dashboard.
+Home Assistant integration for Fisker Ocean vehicles using the Ocean Pulse aftermarket device. It provides vehicle sensors, location and supported remote commands, plus the **Ocean Control Centre** dashboard.
 
 ## Target
 
