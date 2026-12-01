@@ -15,8 +15,8 @@ The integration polls the cloud service at regular intervals for updated values.
 - **Controls** – buttons for sending commands to the vehicle (see below)
 
 ### Sensors
+<img width="406" height="2095" alt="billede" src="https://github.com/user-attachments/assets/55f0757d-274d-4204-8fd9-f77bc96a4306" />
 
-<img width="407" height="2005" alt="billede" src="https://github.com/user-attachments/assets/8f5a139c-fca7-48b6-aed6-e25a328edf83" />
 
 ### Controls
 
