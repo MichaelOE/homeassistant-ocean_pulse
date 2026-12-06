@@ -83,7 +83,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     coordinator.time_difference_from_utc = homeassistant.util.dt.utcnow()
 
-    await coordinator.async_config_entry_first_refresh()
+    try:
+        await coordinator.async_config_entry_first_refresh()
+    except ConfigEntryAuthFailed:
+        # Load entities so RestoreSensor can recover saved trips even while the
+        # cloud rejects authentication. Keep live entities unavailable and use
+        # HA's normal reauth flow to retain the visible authentication warning.
+        coordinator.data = {}
+        coordinator.last_update_success = False
+        entry.async_start_reauth(hass)
+        _LOGGER.warning(
+            "Authentication failed; restoring saved trip readings while awaiting reauthentication"
+        )
 
     hass.data[DOMAIN][entry.entry_id] = coordinator
 
