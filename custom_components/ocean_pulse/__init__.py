@@ -1,7 +1,5 @@
 """The Ocean Pulse integration."""
 
-from __future__ import annotations
-
 import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -10,6 +8,7 @@ import logging
 import homeassistant
 from homeassistant.components.button import ButtonEntityDescription
 from homeassistant.components.lock import LockEntityDescription
+from homeassistant.components.number import NumberEntityDescription
 from homeassistant.components.select import SelectEntityDescription
 from homeassistant.components.sensor import SensorEntityDescription
 from homeassistant.components.switch import SwitchEntityDescription
@@ -30,7 +29,7 @@ from homeassistant.util import Any, Callable
 
 from .api import AuthenticationError, OceanPulseAPI, PulseDeviceLink
 from .command_polling import CommandPolling
-from .const import DEVICE_MANUCFACTURER, DEVICE_MODEL, DOMAIN
+from .const import DEVICE_MANUFACTURER, DEVICE_MODEL, DOMAIN
 from .stats import TripStats
 
 _LOGGER = logging.getLogger(__name__)
@@ -40,6 +39,7 @@ PLATFORMS: list[Platform] = [
     Platform.BUTTON,
     Platform.DEVICE_TRACKER,
     Platform.LOCK,
+    Platform.NUMBER,
     Platform.SELECT,
     Platform.SENSOR,
     Platform.SWITCH,
@@ -256,7 +256,7 @@ class OceanPulseBaseEntity(CoordinatorEntity):
 
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, coordinator.vin)},
-            manufacturer=DEVICE_MANUCFACTURER,
+            manufacturer=DEVICE_MANUFACTURER,
             model=DEVICE_MODEL,
             name=coordinator.alias,
             sw_version=_firmware_version(coordinator.data),
@@ -285,11 +285,20 @@ class OceanPulseButtonEntityDescription(ButtonEntityDescription):
 
 
 @dataclass(frozen=True, kw_only=True)
+class OceanPulseNumberEntityDescription(NumberEntityDescription):
+    """Describes Ocean Pulse number entity."""
+
+    state_key: str
+    command: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class OceanPulseSwitchEntityDescription(SwitchEntityDescription):
     """Describes Ocean Pulse switch entity."""
 
     state_key: str
     command: str
+    is_on_fn: Callable[[Any], bool] = bool
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -325,6 +334,7 @@ class OceanPulseSelectEntityDescription(SelectEntityDescription):
     state_key: str
     command: str
     levels: dict[int, str]
+    data_key: str = "level"
 
 
 @dataclass(frozen=True, kw_only=True)
