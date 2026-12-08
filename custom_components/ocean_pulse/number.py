@@ -48,7 +48,7 @@ class OceanPulseNumber(OceanPulseBaseEntity, NumberEntity):
             return None
         try:
             return float(value)
-        except TypeError, ValueError:
+        except (TypeError, ValueError):
             return None
 
     @property
