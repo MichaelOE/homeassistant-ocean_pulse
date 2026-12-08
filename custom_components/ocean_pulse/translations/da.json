@@ -189,7 +189,7 @@
         },
         "select": {
             "cabin_climate": {
-                "name": "Kabine-varme"
+                "name": "Kabinevarme"
             },
             "seat_heat_driver": {
                 "name": "Sædevarme førersæde"
@@ -202,16 +202,39 @@
             },
             "seat_heat_rear_right": {
                 "name": "Sædevarme højre bagsæde"
+            },
+            "climate_fan_speed": {
+                "name": "Blæserhastighed"
             }
         },
         "switch": {
             "steering_wheel_heat": {
                 "name": "Ratvarme"
+            },
+            "ac": {
+                "name": "Klima A/C"
+            },
+            "climate_auto": {
+                "name": "Klima Auto"
+            },
+            "climate_sync": {
+                "name": "Klima Synk (fører-pass)"
+            },
+            "recirculation": {
+                "name": "Klima Recirkulation"
+            },
+            "max_defrost": {
+                "name": "Klima Maks. afdugning"
             }
         },
         "lock": {
             "doors_lock": {
-                "name": "Dør låst"
+                "name": "Døre"
+            }
+        },
+        "number": {
+            "driver_temp_setpoint": {
+                "name": "Fører temp."
             }
         },
         "device_tracker": {

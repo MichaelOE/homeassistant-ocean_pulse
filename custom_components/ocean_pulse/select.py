@@ -1,7 +1,5 @@
 """Ocean Pulse component selects."""
 
-from __future__ import annotations
-
 import logging
 from typing import Any
 
@@ -9,6 +7,7 @@ from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import (
@@ -109,7 +108,7 @@ class OceanPulseSelect(OceanPulseBaseEntity, SelectEntity):
         desc = self.entity_description
         level = self._level_by_option[option]
         _LOGGER.info("Set %s to %s (level %s)", desc.key, option, level)
-        await _async_send_command(self, desc.command, {"level": level})
+        await _async_send_command(self, desc.command, {desc.data_key: level})
 
         # Takes a few polls to report the new level, so stop the select snapping back
         self._optimistic_option = option
@@ -228,3 +227,10 @@ async def async_setup_entry(
         for description in CLIMATE_SELECTS
     )
     async_add_entities(entities)
+
+    # The climate command select was replaced by one switch per climate toggle
+    ent_reg = er.async_get(hass)
+    if entity_id := ent_reg.async_get_entity_id(
+        "select", DOMAIN, f"{coordinator.vin}_climate_command"
+    ):
+        ent_reg.async_remove(entity_id)

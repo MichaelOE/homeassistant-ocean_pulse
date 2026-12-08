@@ -1,14 +1,11 @@
 """Ocean Pulse component switches."""
 
-from __future__ import annotations
-
 import logging
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import (
@@ -16,9 +13,9 @@ from . import (
     OceanPulseCoordinator,
     OceanPulseSwitchEntityDescription,
 )
-from .api import AuthenticationError
 from .const import DOMAIN
 from .entities_switch import SWITCHES
+from .select import _async_send_command
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -47,26 +44,36 @@ class OceanPulseSwitch(OceanPulseBaseEntity, SwitchEntity):
             and self.coordinator.data.get(self.entity_description.state_key) is not None
         )
 
+    def _reported_state(self) -> bool | None:  # ⬅ new
+        """Return what the car reports, e.g. 'on'/'off' or True/False, as a bool."""
+        value = self.coordinator.data.get(self.entity_description.state_key)
+        if value is None:
+            return None
+        return self.entity_description.is_on_fn(value)
+
     @property
-    def is_on(self) -> bool:
-        """Return the switch state."""
+    def is_on(self) -> bool | None:
+        """Return the requested state, or what the car reports."""
         if self._optimistic_state is not None:
             return self._optimistic_state
-        return bool(self.coordinator.data[self.entity_description.state_key])
+        return self._reported_state()
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        value = self.coordinator.data.get(self.entity_description.state_key)
+        """Return whether a toggle is still waiting for the car."""
+        reported = self._reported_state()
         return {
             "command_pending": self._optimistic_state is not None,
-            "reported_state": None if value is None else "on" if value else "off",
+            "reported_state": None if reported is None else "on" if reported else "off",
         }
 
     @callback
     def _handle_coordinator_update(self) -> None:
         """Drop the optimistic state once the car reports the requested value."""
-        reported = bool(self.coordinator.data.get(self.entity_description.state_key))
-        if self.available and reported == self._optimistic_state:
+        if (
+            self._optimistic_state is not None
+            and self._reported_state() == self._optimistic_state
+        ):
             self._optimistic_state = None
             self.coordinator.async_end_command_polling(self.entity_description.key)
         super()._handle_coordinator_update()
@@ -80,27 +87,18 @@ class OceanPulseSwitch(OceanPulseBaseEntity, SwitchEntity):
         await self._async_send(False)
 
     async def _async_send(self, desired: bool) -> None:
-        _LOGGER.info("Set %s to %s", self.entity_description.key, desired)
-        try:
-            await self.coordinator.api.send_command(
-                self.coordinator.vin,
-                self.entity_description.command,
-                {"desired": desired},
-            )
-        except AuthenticationError as exc:
-            self.coordinator.config_entry.async_start_reauth(self.hass)
-            raise HomeAssistantError(
-                "Ocean Pulse authentication expired, please re-pair the device"
-            ) from exc
-        except Exception as exc:
-            raise HomeAssistantError(
-                f"Running command '{self.entity_description.key}' failed"
-            ) from exc
+        # The command toggles, so sending it in the wanted state would flip it back
+        if self.is_on == desired:
+            return
+
+        desc = self.entity_description
+        _LOGGER.info("Set %s to %s", desc.key, desired)
+        await _async_send_command(self, desc.command, None)
 
         # The car can take a few polls to report the new state, so stop the toggle snapping back
         self._optimistic_state = desired
         self.async_write_ha_state()
-        self.coordinator.async_begin_command_polling(self.entity_description.key)
+        self.coordinator.async_begin_command_polling(desc.key)
         await self.coordinator.async_request_refresh()
 
 

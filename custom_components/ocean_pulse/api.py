@@ -258,6 +258,14 @@ class AuthenticationError(OceanPulseApiError):
     """Authentication failed."""
 
 
+class AccessTokenRejected(AuthenticationError):
+    """The server returned 401 for the access token that was sent."""
+
+    def __init__(self, token: str | None) -> None:
+        super().__init__("Access token rejected")
+        self.token = token
+
+
 class RequestError(OceanPulseApiError):
     """Failed to get the results from the API."""
 

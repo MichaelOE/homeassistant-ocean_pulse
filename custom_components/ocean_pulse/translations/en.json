@@ -215,6 +215,9 @@
             },
             "seat_heat_rear_right": {
                 "name": "Rear right seat heat"
+            },
+            "climate_fan_speed": {
+                "name": "Fan speed"
             }
         },
         "lock": {
@@ -225,6 +228,26 @@
         "switch": {
             "steering_wheel_heat": {
                 "name": "Steering wheel heat"
+            },
+            "ac": {
+                "name": "A/C"
+            },
+            "climate_auto": {
+                "name": "Climate auto"
+            },
+            "climate_sync": {
+                "name": "Climate sync"
+            },
+            "recirculation": {
+                "name": "Recirculation"
+            },
+            "max_defrost": {
+                "name": "Max defrost"
+            }
+        },
+        "number": {
+            "driver_temp_setpoint": {
+                "name": "Driver temperature"
             }
         },
         "device_tracker": {

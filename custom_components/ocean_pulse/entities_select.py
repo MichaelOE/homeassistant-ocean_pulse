@@ -50,6 +50,16 @@ SELECTS: tuple[OceanPulseSelectEntityDescription, ...] = (
         levels=SEAT_HEAT_LEVELS,
         options=list(SEAT_HEAT_LEVELS.values()),
     ),
+    OceanPulseSelectEntityDescription(
+        key="climate_fan_speed",
+        translation_key="climate_fan_speed",
+        icon="mdi:fan",
+        state_key="FAN_SPEED",
+        command="CLIMATE_SET_FAN_SPEED",
+        levels={0: "Off", 1: "1", 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7"},
+        options=["Off", "1", "2", "3", "4", "5", "6", "7"],
+        data_key="value",
+    ),
 )
 
 CLIMATE_SELECTS: tuple[OceanPulseClimateSelectEntityDescription, ...] = (
