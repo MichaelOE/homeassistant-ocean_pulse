@@ -56,12 +56,12 @@ class CommandEntityTests(unittest.IsolatedAsyncioTestCase):
         c,events=self.coordinator();e=button.OceanPulseButton(c,types.SimpleNamespace(key='doors_lock',name='Lock',command='lock',command_data={}))
         await e.async_press();self.assertEqual(events,['submitted','burst','refresh'])
     async def test_switches_start_window_before_immediate_refresh(self):
-        c,events=self.coordinator();e=switch.OceanPulseSwitch(c,types.SimpleNamespace(key='steering_wheel_heat',name='Wheel',command='heat'))
+        c,events=self.coordinator();e=switch.OceanPulseSwitch(c,types.SimpleNamespace(key='steering_wheel_heat',name='Wheel',command='heat',state_key='STEERING_WHEEL_HEAT',is_on_fn=bool))
         await e.async_turn_on();self.assertEqual(events,['submitted','burst','refresh'])
     async def test_failed_commands_do_not_start_window_or_refresh(self):
         for cls in (button.OceanPulseButton,switch.OceanPulseSwitch):
             c,_=self.coordinator();c.api.send_command=AsyncMock(side_effect=RuntimeError('synthetic failure'))
-            e=cls(c,types.SimpleNamespace(key='test',name='test',command='test',command_data={}))
+            e=cls(c,types.SimpleNamespace(key='test',name='test',command='test',command_data={},state_key='TEST',is_on_fn=bool))
             with self.assertRaises(HomeAssistantError):
                 if cls is button.OceanPulseButton:await e.async_press()
                 else:await e.async_turn_on()
@@ -69,7 +69,7 @@ class CommandEntityTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_seat_feedback_attributes_remain_reported_until_confirmed(self):
         c,events=self.coordinator();c.data={"SEAT_HEAT_DRIVER":4}
-        e=select.OceanPulseSelect(c,types.SimpleNamespace(key="seat_heat_driver",state_key="SEAT_HEAT_DRIVER",levels={4:"Off",3:"Low",2:"Medium",1:"High"},command="seat"))
+        e=select.OceanPulseSelect(c,types.SimpleNamespace(key="seat_heat_driver",state_key="SEAT_HEAT_DRIVER",levels={4:"Off",3:"Low",2:"Medium",1:"High"},command="seat",data_key="level"))
         await e.async_select_option("High")
         self.assertEqual(events,["submitted","burst","refresh"])
         self.assertEqual(e.current_option,"High")
@@ -80,7 +80,7 @@ class CommandEntityTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_wheel_feedback_separates_requested_and_reported_state(self):
         c,_=self.coordinator();c.data={"STEERING_WHEEL_HEAT":0}
-        e=switch.OceanPulseSwitch(c,types.SimpleNamespace(key="steering_wheel_heat",state_key="STEERING_WHEEL_HEAT",command="heat"))
+        e=switch.OceanPulseSwitch(c,types.SimpleNamespace(key="steering_wheel_heat",state_key="STEERING_WHEEL_HEAT",command="heat",is_on_fn=bool))
         await e.async_turn_on()
         self.assertTrue(e.is_on)
         self.assertEqual(e.extra_state_attributes,{"command_pending":True,"reported_state":"off"})
@@ -101,7 +101,7 @@ class CommandEntityTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_failed_poll_cannot_confirm_a_cached_seat_value(self):
         c,_=self.coordinator();c.data={"SEAT_HEAT_DRIVER":1}
-        e=select.OceanPulseSelect(c,types.SimpleNamespace(key="seat_heat_driver",state_key="SEAT_HEAT_DRIVER",levels={4:"Off",1:"High"},command="seat"))
+        e=select.OceanPulseSelect(c,types.SimpleNamespace(key="seat_heat_driver",state_key="SEAT_HEAT_DRIVER",levels={4:"Off",1:"High"},command="seat",data_key="level"))
         await e.async_select_option("High")
         c.last_update_success=False;e._handle_coordinator_update()
         self.assertTrue(e.extra_state_attributes["command_pending"])
