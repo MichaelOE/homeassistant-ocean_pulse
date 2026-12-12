@@ -9,7 +9,7 @@ frontend = component / "frontend"
 for name in ("ocean-control-centre.js", "ocean-styles.js", "ocean-renderer.js", "ocean-lite.glb", "demo.html", "ASSET-NOTICES.md", "THREE-LICENSE.txt", "MODEL-CC-BY-4.0.txt", "MODEL-SOFTWARE-MIT.txt"):
     if not (frontend / name).is_file():
         raise SystemExit(f"Missing built asset: {name}")
-if hashlib.sha256((frontend / "ocean-lite.glb").read_bytes()).hexdigest() != "68a822f059c94b247a570d5820518b498074f413c2438066cba19a65880d8639":
+if hashlib.sha256((frontend / "ocean-lite.glb").read_bytes()).hexdigest() != "99a22290fe9f388a4b93ed7f2930d18252cd1b56baad94fe4f191950151e619e":
     raise SystemExit("Model checksum mismatch")
 out = root / "dist"
 out.mkdir(exist_ok=True)

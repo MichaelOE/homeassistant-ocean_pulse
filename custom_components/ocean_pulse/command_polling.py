@@ -34,6 +34,7 @@ class CommandPolling:
         self.deadline = 0.0
         self._cancel = None
         self._generation = 0
+        self._pending: set[str] = set()
 
     def interval(self, data: dict[str, Any] | None) -> timedelta:
         if monotonic() < self.deadline:
@@ -41,8 +42,9 @@ class CommandPolling:
         return normal_interval(data)
 
     @callback
-    def start(self) -> None:
+    def start(self, key: str | None = None) -> None:
         """Called only after successful command submission, before refresh."""
+        self._pending.add(key or "untracked")
         if self._cancel:
             self._cancel()
         self._generation += 1
@@ -56,11 +58,19 @@ class CommandPolling:
                 return
             self._cancel = None
             self.deadline = 0.0
+            self._pending.clear()
             self.coordinator.update_interval = normal_interval(self.coordinator.data)
 
         self._cancel = async_call_later(
             self.coordinator.hass, COMMAND_POLL_WINDOW, finish
         )
+
+    @callback
+    def complete(self, key: str) -> None:
+        """One entity's feedback must not end another command's polling."""
+        self._pending.discard(key)
+        if not self._pending:
+            self.cancel()
 
     @callback
     def cancel(self) -> None:
@@ -70,4 +80,5 @@ class CommandPolling:
             self._cancel()
             self._cancel = None
         self.deadline = 0.0
+        self._pending.clear()
         self.coordinator.update_interval = normal_interval(self.coordinator.data)

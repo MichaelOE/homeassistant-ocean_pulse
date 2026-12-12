@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from datetime import datetime
 import logging
+import math
 
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import RestoreSensor, SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry
@@ -69,6 +70,83 @@ class OceanPulseSensor(OceanPulseBaseEntity, CoordinatorEntity, SensorEntity):
         return attrs_fn(self.coordinator.data[self._data_key])
 
 
+class OceanPulseTripSensor(OceanPulseSensor, RestoreSensor):
+    """Retain trip readings through missing payloads, outages and HA restarts."""
+
+    def __init__(
+        self,
+        coordinator: OceanPulseCoordinator,
+        sensor: OceanPulseSensorEntityDescription,
+    ) -> None:
+        super().__init__(coordinator, sensor)
+        self._last_value = None
+        self._last_attributes = {}
+
+    def _capture_trip(self) -> bool:
+        # Never replace a recorded trip with an absent/malformed response.
+        if not super().available:
+            return False
+        try:
+            value = super().native_value
+            if value is None or isinstance(value, bool):
+                return False
+            if not isinstance(value, datetime) and (
+                not isinstance(value, (int, float)) or not math.isfinite(value)
+            ):
+                return False
+            attrs_fn = self.entity_description.attrs_fn
+            attributes = (
+                attrs_fn(self.coordinator.data[self._data_key]) if attrs_fn else {}
+            )
+        except (TypeError, ValueError, OverflowError, OSError):
+            # Invalid trip timestamps/attributes must not erase a valid reading.
+            return False
+        self._last_value = value
+        self._last_attributes = attributes
+        return True
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if not self._capture_trip():
+            if (stored := await self.async_get_last_sensor_data()) is not None:
+                value = stored.native_value
+                if isinstance(value, datetime) or (
+                    isinstance(value, (int, float))
+                    and not isinstance(value, bool)
+                    and math.isfinite(value)
+                ):
+                    self._last_value = value
+            if self.entity_description.attrs_fn and (
+                state := await self.async_get_last_state()
+            ) is not None:
+                self._last_attributes = {
+                    key: value
+                    for key, value in state.attributes.items()
+                    if key not in {
+                        "last_known", "unit_of_measurement", "device_class",
+                        "state_class", "friendly_name", "icon", "attribution",
+                    }
+                }
+
+    @property
+    def available(self) -> bool:
+        self._capture_trip()
+        return self._last_value is not None
+
+    @property
+    def native_value(self):
+        self._capture_trip()
+        return self._last_value
+
+    @property
+    def extra_state_attributes(self):
+        fresh = self._capture_trip()
+        retained = self._data_key == "current_trip" and self.coordinator.data.get(
+            "_retained_current_trip", False
+        )
+        return {**self._last_attributes, "last_known": not fresh or bool(retained)}
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
@@ -77,7 +155,11 @@ async def async_setup_entry(
     coordinator: OceanPulseCoordinator = hass.data[DOMAIN][entry.entry_id]
 
     entities = [
-        OceanPulseSensor(coordinator, description)
+        (
+            OceanPulseTripSensor
+            if description.key == "current_trip" or description.source_key == "previous_trip"
+            else OceanPulseSensor
+        )(coordinator, description)
         for description in SENSORS_DIGITAL_TWIN
     ]
     _LOGGER.debug(

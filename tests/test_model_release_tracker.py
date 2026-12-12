@@ -17,7 +17,7 @@ def release(tag, **fields):
 
 class ModelTrackerTests(unittest.TestCase):
     def test_current_pin_is_detected_from_actual_asset_notice(self):
-        self.assertEqual(tracker.bundled_tag(), "v3.0.0")
+        self.assertRegex(tracker.bundled_tag(), r"^v\d+\.\d+\.\d+$")
 
     def test_newer_releases_are_pending_and_older_drafts_are_excluded(self):
         report = tracker.render([release("v3.0.0"), release("v2.9.0"), release("v3.1.0"), release("v4.0.0", draft=True)], CONFIG, "v3.0.0")

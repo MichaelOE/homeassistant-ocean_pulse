@@ -62,7 +62,7 @@ class OceanPulseButton(OceanPulseBaseEntity, ButtonEntity):
                 f"Running command '{self.entity_description.key}' failed"
             ) from exc
 
-        self._coordinator.async_begin_command_polling()
+        self._coordinator.async_begin_command_polling(self.entity_description.key)
         await self._coordinator.async_request_refresh()
 
 

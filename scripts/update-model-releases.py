@@ -107,7 +107,7 @@ def render(releases, config, bundled):
         lines += [f"### {cell(release['tag_name'])}", "", f"[View original release]({release['html_url']})", ""]
         lines += ["> " + line for line in (release.get("body") or "No release notes supplied.").splitlines()]
         lines.append("")
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def main():

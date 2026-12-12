@@ -2,7 +2,7 @@
 
 DOMAIN = "ocean_pulse"
 
-DEVICE_MANUCFACTURER = "Fisker"
+DEVICE_MANUFACTURER = "Fisker"
 DEVICE_MODEL = "Ocean (via Ocean Pulse)"
 
 API_TIMEOUT = 10

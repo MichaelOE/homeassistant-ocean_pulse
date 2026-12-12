@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { bindWindowPanes, applyWindowPane } from "./ocean-windows.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
@@ -123,6 +124,7 @@ export class OceanRenderer {
         this.rest.set(o.name, {
           p: o.position.clone(),
           q: o.quaternion.clone(),
+          morphs: o.morphTargetInfluences?.slice(),
         });
       }
       if (o.isMesh)
@@ -145,6 +147,12 @@ export class OceanRenderer {
       ...Object.values(this.contract.handles.nodes),
     ])
       if (!this.nodes.has(x.node)) throw Error("Missing pivot");
+    this.windowPanes = bindWindowPanes(this.contract, this.nodes, this.rest);
+    this.renderer.domElement.dataset.modelRevision =
+      this.contract.assetRevision;
+    this.renderer.domElement.dataset.windowPanes = String(
+      this.windowPanes.length,
+    );
     for (const side of ["L", "R"])
       for (const mode of ["Dipped", "High"]) {
         const n = this.nodes.get("Spot_" + mode + "_" + side);
@@ -201,7 +209,15 @@ export class OceanRenderer {
     const pose = [];
     for (const [name, node] of this.nodes) {
       if (!this.rest.has(name)) continue;
-      pose.push([node, node.position.clone(), node.quaternion.clone()]);
+      pose.push([
+        node,
+        node.position.clone(),
+        node.quaternion.clone(),
+        node.morphTargetInfluences?.slice(),
+      ]);
+      this.rest.get(name).morphs?.forEach((value, i) => {
+        node.morphTargetInfluences[i] = value;
+      });
       node.position.copy(this.rest.get(name).p);
       node.quaternion.copy(this.rest.get(name).q);
     }
@@ -214,7 +230,10 @@ export class OceanRenderer {
       this.renderer.render(this.scene, camera);
       this.topSnapshot = this.renderer.domElement.toDataURL("image/png");
     } finally {
-      for (const [node, position, quaternion] of pose) {
+      for (const [node, position, quaternion, morphs] of pose) {
+        morphs?.forEach((value, i) => {
+          node.morphTargetInfluences[i] = value;
+        });
         node.position.copy(position);
         node.quaternion.copy(quaternion);
       }
@@ -266,6 +285,11 @@ export class OceanRenderer {
           roof.translation_open[2] *
           Math.max(0, (f - roof.lift_fraction) / (1 - roof.lift_fraction));
       }
+      for (const pane of this.windowPanes)
+        applyWindowPane(
+          pane,
+          smooth("window:" + pane.key, this.values.windows?.[pane.key]),
+        );
       this.applySignals(t, dt);
       const v = smooth("handles", this.values.handles);
       for (const c of Object.values(this.contract.handles.nodes)) {

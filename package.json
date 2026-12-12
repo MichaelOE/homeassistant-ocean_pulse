@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/ocean-frontend.test.mjs",
+    "test": "node --test tests/ocean-frontend.test.mjs tests/ocean-windows.test.mjs",
     "test:browser": "node tests/ocean-browser.test.mjs",
     "build": "bash scripts/build-ocean-frontend.sh"
   },
