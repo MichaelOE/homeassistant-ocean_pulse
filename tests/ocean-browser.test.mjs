@@ -14,7 +14,8 @@ async function checkSeatColours(card) {
   const seats = await card.locator(".climate .seat").evaluateAll((seats) =>
     seats.map((s) => ({
       expected: { Off: 0, Low: 1, Medium: 2, High: 3 }[
-        s.querySelector(".seat-readout strong").textContent
+        s.querySelector(".seat-readout select")?.value ||
+          s.querySelector(".seat-readout strong")?.textContent
       ],
       waves: [...s.querySelectorAll(".heat-wave")].map(
         (p) => getComputedStyle(p).stroke,
@@ -59,6 +60,7 @@ try {
         external.push(r.url());
     });
     await page.goto(`${previewBase}/demo.html`);
+    await page.waitForFunction(() => !!customElements.get("ocean-control-centre"));
     const card = page.locator("ocean-control-centre");
     await card.getByText("72 %", { exact: true }).first().waitFor();
     await page.waitForFunction(
@@ -198,7 +200,7 @@ try {
       await card
         .locator(".cabin-airflow .climate-systems .visual-readout")
         .count(),
-      2,
+      3,
     );
     assert.equal(
       await card
@@ -216,43 +218,46 @@ try {
       await card.locator(".climate .visual-readout .action-icon").count(),
       16,
     );
-    await card
-      .getByRole("combobox", { name: "Climate Duration", exact: true })
-      .selectOption("30 min");
-    await page.evaluate(() => {
-      const c = document.querySelector("#card");
-      c.render();
-    });
-    assert.equal(
-      await card.locator("#climate-duration").inputValue(),
-      "30 min",
-    );
+    const quickClimate = card.locator(".quick-controls");
+    await quickClimate
+      .getByRole("button", { name: "Stop climate", exact: true })
+      .click();
+    await card.locator("#panel-climate-start").selectOption("30 min");
     await page.evaluate(() => {
       const c = document.querySelector("#card");
       c.setConfig(c.cfg);
     });
+    await quickClimate
+      .getByRole("button", { name: "Stop climate", exact: true })
+      .click();
     assert.equal(
-      await card.locator("#climate-duration").inputValue(),
+      await card
+        .locator("#quick-climate-start option")
+        .nth(1)
+        .getAttribute("value"),
       "30 min",
     );
-    await card
-      .getByRole("combobox", { name: "Climate Duration", exact: true })
-      .selectOption("15 min");
+    await card.locator("#quick-climate-start").selectOption("15 min");
     for (const side of ["rear-left", "rear-right"]) {
       const seat = card.locator(`[data-control="${side}-seat"]`);
-      await seat.click();
+      await seat.selectOption(side === "rear-left" ? "High" : "Low");
       assert.equal(
-        await seat.locator(".heat-wave.is-lit").count(),
+        await seat
+          .locator("xpath=ancestor::label")
+          .locator(".heat-wave.is-lit")
+          .count(),
         side === "rear-left" ? 3 : 1,
       );
     }
-    const sizes = await card.locator(".quick-action").evaluateAll((buttons) =>
-      buttons.map((b) => ({
-        w: b.getBoundingClientRect().width,
-        h: b.getBoundingClientRect().height,
-        icons: b.querySelectorAll(".action-icon").length,
-      })),
-    );
+    const sizes = await card
+      .locator(".quick-controls .quick-action")
+      .evaluateAll((buttons) =>
+        buttons.map((b) => ({
+          w: b.getBoundingClientRect().width,
+          h: b.getBoundingClientRect().height,
+          icons: b.querySelectorAll(".action-icon").length,
+        })),
+      );
     assert.equal(sizes.length, 8);
     assert.ok(
       sizes.every((s) => s.w >= 44 && s.h >= 44 && s.icons === 1),
@@ -260,33 +265,38 @@ try {
     );
     const actions = await card.locator(".quick-controls").boundingBox();
     assert.ok(actions.height < 650, "Comfort and access groups stay compact");
-    await card.getByRole("button", { name: /Driver seat: Set High/ }).click();
+    const driverSelect = card.locator('[data-control="driver-seat"]');
+    await driverSelect.selectOption("High");
     assert.equal(
-      await card
-        .locator('[data-control="driver-seat"] .heat-wave.is-lit')
+      await driverSelect
+        .locator("xpath=ancestor::label")
+        .locator(".heat-wave.is-lit")
         .count(),
       3,
     );
-    await card.getByRole("button", { name: /Driver seat: Set Medium/ }).click();
-    await card.getByRole("button", { name: /Driver seat: Set Low/ }).click();
-    await card.getByRole("button", { name: /Driver seat: Turn off/ }).click();
+    await driverSelect.selectOption("Low");
     assert.equal(
-      await card
-        .locator('[data-control="driver-seat"] .heat-wave.is-lit')
+      await card.locator('[data-control="panel-driver-seat"]').inputValue(),
+      "Low",
+    );
+    await driverSelect.selectOption("Off");
+    assert.equal(
+      await driverSelect
+        .locator("xpath=ancestor::label")
+        .locator(".heat-wave.is-lit")
         .count(),
       0,
     );
     await card
+      .locator(".quick-controls")
       .getByRole("button", { name: "Stop climate", exact: true })
       .click();
-    await card
-      .getByRole("button", { name: "Start climate · 15 min", exact: true })
-      .click();
+    await card.locator("#panel-climate-start").selectOption("15 min");
     assert.equal(
       await card
         .getByRole("button", { name: "Stop climate", exact: true })
         .count(),
-      1,
+      2,
     );
     await card
       .getByRole("button", { name: "Steering heat · turn off", exact: true })
@@ -541,13 +551,13 @@ try {
       );
       assert.equal(
         await card
-          .locator(".quick-controls .seat-toggle")
+          .locator(".quick-controls [data-seat-select]")
           .first()
           .getAttribute("data-control"),
         steering === "lhd" ? "driver-seat" : "passenger-seat",
       );
       const seatPositions = await card
-        .locator(".quick-controls .seat-toggle")
+        .locator(".quick-controls [data-seat-select]")
         .evaluateAll((els) =>
           els.map((el) => ({
             x: el.getBoundingClientRect().x,
@@ -1082,3 +1092,4 @@ try {
 
 await import("./ocean-comfort.browser.mjs");
 await import("./ocean-model.browser.mjs");
+await import("./ocean-hvac.browser.mjs");

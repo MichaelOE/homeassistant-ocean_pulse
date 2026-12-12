@@ -103,11 +103,22 @@ try {
     ];
     for (const control of controls) {
       const button = card.locator(control.selector);
-      await button.click();
-      assert.equal(await button.getAttribute("aria-busy"), "true");
+      const feedback =
+        control.key === "cabin_climate"
+          ? card.locator(".quick-controls .climate-toggle")
+          : control.key.startsWith("seat_heat_")
+            ? button.locator("xpath=ancestor::label")
+            : button;
+      if (
+        control.key.startsWith("seat_heat_") ||
+        control.key === "cabin_climate"
+      )
+        await button.selectOption(control.after);
+      else await button.click();
+      assert.equal(await feedback.getAttribute("aria-busy"), "true");
       assert.equal(await button.isDisabled(), true);
       assert.equal(
-        await button
+        await feedback
           .locator(".action-icon")
           .evaluate((el) => getComputedStyle(el).animationName),
         "ocean-lock-wait",
@@ -128,7 +139,7 @@ try {
         c.hass = c._hass;
       }, control);
       assert.equal(
-        await button.getAttribute("aria-busy"),
+        await feedback.getAttribute("aria-busy"),
         "true",
         "Optimistic changes cannot confirm a command",
       );
@@ -152,7 +163,7 @@ try {
           };
         c.hass = c._hass;
       }, control);
-      assert.equal(await button.getAttribute("aria-busy"), null);
+      assert.equal(await feedback.getAttribute("aria-busy"), null);
       assert.equal(await button.isDisabled(), false);
     }
     const calls = await page.evaluate(() => window.comfortCalls);
