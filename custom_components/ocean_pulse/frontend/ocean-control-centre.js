@@ -99,7 +99,7 @@ const demo = {
   CLIMATE_ON: ["on"],
   CLIMATE_STATE: ["Active"],
   FAN_SPEED: ["3"],
-  RECIRCULATION: ["Auto"],
+  RECIRCULATION: ["inner"],
   AC_STATE: ["On"],
   AC_AUTO: ["on"],
   FRONT_DEFROST: ["off"],
@@ -154,6 +154,72 @@ const numeric = (s) =>
   !Number.isFinite(Number(s.state))
     ? null
     : Number(s.state);
+// Convert from the entity's displayed unit, never from an assumed native unit.
+const journeyReading = (key, state, hass) => {
+  const distance = new Set([
+    "MILEAGE",
+    "current_trip",
+    "previous_trip_distance",
+  ]);
+  const speed = new Set(["previous_trip_avg_speed", "previous_trip_max_speed"]);
+  const efficiency = key === "previous_trip_efficiency";
+  const length = hass?.config?.unit_system?.length;
+  if (
+    missing(state) ||
+    !["mi", "km"].includes(length) ||
+    !(distance.has(key) || speed.has(key) || efficiency)
+  )
+    return state;
+  const unit = state.attributes?.unit_of_measurement;
+  const factors = distance.has(key)
+    ? { km: 1, mi: 1.609344 }
+    : speed.has(key)
+      ? { "km/h": 1, mph: 1.609344 }
+      : { "km/kWh": 1, "mi/kWh": 1.609344, "kWh/100km": null };
+  const value = numeric(state);
+  if (value === null || !Object.hasOwn(factors, unit)) return state;
+  if (unit === "kWh/100km" && value <= 0) return state;
+  const metric = unit === "kWh/100km" ? 100 / value : value * factors[unit];
+  const target = distance.has(key)
+    ? length
+    : speed.has(key)
+      ? length === "mi"
+        ? "mph"
+        : "km/h"
+      : length + "/kWh";
+  return {
+    ...state,
+    state: String(metric / (length === "mi" ? 1.609344 : 1)),
+    attributes: { ...state.attributes, unit_of_measurement: target },
+  };
+};
+const hvacSwitches = {
+  AC_STATE: "ac",
+  AC_AUTO: "climate_auto",
+  SYNC_ON: "climate_sync",
+  RECIRCULATION: "recirculation",
+  FRONT_DEFROST: "max_defrost",
+};
+const hvacStateKeys = Object.fromEntries(
+  Object.entries(hvacSwitches).map(([state, key]) => [key, state]),
+);
+const validCommandState = (call, state) => {
+  if (!state || state.state === "unavailable") return false;
+  if (call.domain === "switch") return !missing(state);
+  if (call.domain === "select")
+    return state.attributes?.options?.includes(call.data.option);
+  if (call.domain !== "number") return true;
+  const { min, max, step } = state.attributes || {},
+    value = call.data.value;
+  return (
+    !missing(state) &&
+    [value, min, max, step].every(Number.isFinite) &&
+    step > 0 &&
+    value >= min - 1e-6 &&
+    value <= max + 1e-6 &&
+    Math.abs((value - min) / step - Math.round((value - min) / step)) < 1e-5
+  );
+};
 const historyKeys = [
   "SOC",
   "INSTANT_POWER_KW_CHARGE",
@@ -251,6 +317,14 @@ function resolve(rows, device, domain, key) {
 const stateSources = {
   LOCK_STATUS: ["lock", "doors_lock"],
   STEERING_WHEEL_HEAT: ["switch", "steering_wheel_heat"],
+  ...Object.fromEntries(
+    Object.entries(hvacSwitches).map(([state, key]) => [
+      state,
+      ["switch", key],
+    ]),
+  ),
+  DRIVER_TEMP: ["number", "driver_temp_setpoint"],
+  FAN_SPEED: ["select", "climate_fan_speed"],
   last_update: ["sensor", "device_last_update"],
   SEAT_HEAT_DRIVER: ["select", "seat_heat_driver"],
   SEAT_HEAT_PASSENGER: ["select", "seat_heat_passenger"],
@@ -278,7 +352,7 @@ const seatOptions = {
 // Climate tiles select an option on the cabin climate select ("Off", "15 min", ...).
 const climateOptionPrefix = "cabin_climate_option:";
 const seatOptionPrefix = "seat_heat_option:";
-const commandTarget = (domain, key, service) => {
+const commandTarget = (domain, key, service, data = {}) => {
   if (key.startsWith(seatOptionPrefix)) {
     const [entityKey, option] = key.slice(seatOptionPrefix.length).split(":");
     return {
@@ -311,11 +385,29 @@ const commandTarget = (domain, key, service) => {
       service: "select_option",
       data: { option: key.slice(climateOptionPrefix.length) },
     };
-  return { domain, key, service, data: {} };
+  return { domain, key, service, data };
 };
 // Map a comfort command to the telemetry that must confirm its result.
-const comfortTarget = (key, service) => {
-  const call = commandTarget("button", key, service);
+const comfortTarget = (key, service, data = {}) => {
+  if (hvacStateKeys[key])
+    return {
+      stateKey: hvacStateKeys[key],
+      expected: service === "turn_on" ? "on" : "off",
+      label: service === "turn_on" ? "Turning on…" : "Turning off…",
+    };
+  if (key === "climate_fan_speed")
+    return {
+      stateKey: "FAN_SPEED",
+      expected: data.option,
+      label: "Setting fan…",
+    };
+  if (key === "driver_temp_setpoint")
+    return {
+      stateKey: "DRIVER_TEMP",
+      expected: data.value,
+      label: "Setting temperature…",
+    };
+  const call = commandTarget("button", key, service, data);
   if (call.domain === "select" && call.key === "cabin_climate")
     return {
       stateKey: "CLIMATE_ON",
@@ -340,6 +432,7 @@ const comfortTarget = (key, service) => {
 // Conventional automotive UI artwork; defrost vectors are credited in ASSET-NOTICES.md.
 const controlIcon = (key, heatLevel = null) => {
   const paths = {
+    sync: '<path d="M20 7a8 8 0 0 0-13-2L4 8m0-5v5h5M4 17a8 8 0 0 0 13 2l3-3m0 5v-5h-5"/>',
     home: '<path d="m3 11 9-8 9 8M5 10v11h5v-6h4v6h5V10"/>',
     away: '<path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
     sleep: '<path d="M19 15A8 8 0 0 1 9 5a8 8 0 1 0 10 10Z"/>',
@@ -421,6 +514,7 @@ class OceanControlCentre extends HTMLElement {
     this.clearLockRequest();
     this.clearBootRequest();
     this.clearComfortRequests?.();
+    this.temperatureDraft = null;
     this.rawConfig = c;
     this.cfg = { ...defaults, ...c };
     this.localCardOrder = null;
@@ -621,7 +715,11 @@ class OceanControlCentre extends HTMLElement {
       const d = this.cfg.demo_states?.[key] ?? demo[key];
       return d
         ? {
-            state: d[0],
+            state: Object.hasOwn(hvacSwitches, key)
+              ? ({ on: "on", off: "off", inner: "on", outer: "off" }[
+                  String(d[0]).toLowerCase()
+                ] ?? d[0])
+              : d[0],
             attributes: { unit_of_measurement: d[1], ...(d[2] || {}) },
             last_updated: new Date().toISOString(),
             entity_id: "",
@@ -634,9 +732,18 @@ class OceanControlCentre extends HTMLElement {
       if (domain === "lock") return asLockFlag(s);
       // Native selects/switches may optimistically show the requested setting.
       // Dashboard readouts and confirmation use the vehicle-reported value.
-      return s && Object.hasOwn(s.attributes || {}, "reported_state")
-        ? { ...s, state: s.attributes.reported_state }
-        : s;
+      if (s) {
+        if (missing(s) || !Object.hasOwn(s.attributes || {}, "reported_state"))
+          return s;
+        let reported = s.attributes.reported_state;
+        if (
+          domain === "number" &&
+          typeof reported === "number" &&
+          s.attributes.unit_of_measurement === "°F"
+        )
+          reported = (reported * 9) / 5 + 32;
+        return { ...s, state: reported == null ? "unknown" : String(reported) };
+      }
     }
     for (const domain of [
       "sensor",
@@ -645,24 +752,37 @@ class OceanControlCentre extends HTMLElement {
       "device_tracker",
     ]) {
       const id = this.id(domain, key);
-      if (id && this._hass?.states[id]) return this._hass.states[id];
+      if (id && this._hass?.states[id]) {
+        const state = this._hass.states[id];
+        if (Object.hasOwn(hvacSwitches, key) && !missing(state)) {
+          const normalized = {
+            on: "on",
+            off: "off",
+            inner: "on",
+            outer: "off",
+          }[String(state.state).toLowerCase()];
+          if (normalized) return { ...state, state: normalized };
+        }
+        return state;
+      }
     }
     return null;
   }
   value(key) {
-    const s = this.state(key);
+    const s = journeyReading(key, this.state(key), this._hass);
     if (missing(s)) return "—";
     let v = s.state;
     const binary =
-      s.entity_id.startsWith("binary_sensor.") ||
+      s.entity_id?.startsWith("binary_sensor.") ||
       /^DOOR_|^TRUNK_OPEN$|^LOCK_STATUS$|^CLIMATE_ON$|^SCU_CONNECTED$|^AC_AUTO$|^FRONT_DEFROST$|^REAR_DEFROST$|^SYNC_ON$|^STEERING_WHEEL_HEAT$/.test(
         key,
       );
-    if (binary) v = binaryLabel(key, v);
+    if (binary || (Object.hasOwn(hvacSwitches, key) && flagValue(s) !== null))
+      v = binaryLabel(key, v);
     else if (s.attributes.unit_of_measurement && Number.isFinite(Number(v)))
-      v = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(
-        Number(v),
-      );
+      v = new Intl.NumberFormat(this._hass?.locale?.language, {
+        maximumFractionDigits: key === "previous_trip_efficiency" ? 2 : 1,
+      }).format(Number(v));
     if (
       s.attributes.device_class === "timestamp" &&
       Number.isFinite(Date.parse(v))
@@ -756,8 +876,8 @@ class OceanControlCentre extends HTMLElement {
     for (const stateKey of this.comfortPending?.keys() || [])
       this.clearComfortRequest(stateKey);
   }
-  beginComfortRequest(key, service) {
-    const target = comfortTarget(key, service);
+  beginComfortRequest(key, service, data = {}) {
+    const target = comfortTarget(key, service, data);
     if (!target) return;
     this.comfortPending ??= new Map();
     this.clearComfortRequest(target.stateKey);
@@ -781,7 +901,10 @@ class OceanControlCentre extends HTMLElement {
       const state = this.state(key);
       if (
         !missing(state) &&
-        state.state === pending.expected &&
+        (typeof pending.expected === "number"
+          ? numeric(state) !== null &&
+            Math.abs(numeric(state) - pending.expected) < 1e-5
+          : state.state === pending.expected) &&
         state.attributes?.command_pending !== true &&
         (state.state !== pending.baseline ||
           state.last_updated !== pending.stamp)
@@ -845,19 +968,19 @@ class OceanControlCentre extends HTMLElement {
       }
     });
   }
-  async command(domain, key, label, service) {
+  async command(domain, key, label, service, data = {}) {
     if (
       this.busy ||
       this.approvalPending ||
       (this.lockPending && key.startsWith("doors_")) ||
       (this.bootPending && key === "trunk_activate") ||
       !this.cfg.remote_controls ||
-      this.comfortPending?.has(comfortTarget(key, service)?.stateKey)
+      this.comfortPending?.has(comfortTarget(key, service, data)?.stateKey)
     )
       return;
     if (this.cfg.demo) {
-      const comfort = comfortTarget(key, service);
-      this.beginComfortRequest?.(key, service);
+      const comfort = comfortTarget(key, service, data);
+      this.beginComfortRequest?.(key, service, data);
       if (comfort && this.comfortPending?.has(comfort.stateKey)) {
         this.render();
         const generation = this.generation;
@@ -879,30 +1002,46 @@ class OceanControlCentre extends HTMLElement {
       }
       const states = { ...(this.cfg.demo_states || {}) };
       const seatCall = key.startsWith(seatOptionPrefix)
-        ? commandTarget(domain, key, service)
+        ? commandTarget(domain, key, service, data)
         : null;
-      const simulated = seatCall
-        ? [seatCall.key.toUpperCase(), seatCall.data.option]
-        : ({
-            doors_lock: ["LOCK_STATUS", "off"],
-            doors_unlock: ["LOCK_STATUS", "on"],
-            trunk_activate: [
-              "TRUNK_OPEN",
-              flagValue(this.state?.("TRUNK_OPEN")) === 1 ? "off" : "on",
-            ],
-            [climateOptionPrefix + "Off"]: ["CLIMATE_ON", "off"],
-            driver_seat_heat_med: ["SEAT_HEAT_DRIVER", "Medium"],
-            driver_seat_heat_off: ["SEAT_HEAT_DRIVER", "Off"],
-            passenger_seat_heat_med: ["SEAT_HEAT_PASSENGER", "Medium"],
-            passenger_seat_heat_off: ["SEAT_HEAT_PASSENGER", "Off"],
-            steering_wheel_heat: [
-              "STEERING_WHEEL_HEAT",
-              service === "turn_on" ? "on" : "off",
-            ],
-          }[key] ??
-          (key.startsWith(climateOptionPrefix) ? ["CLIMATE_ON", "on"] : null));
+      const hvac = hvacStateKeys[key]
+        ? [hvacStateKeys[key], service === "turn_on" ? "on" : "off"]
+        : key === "climate_fan_speed"
+          ? ["FAN_SPEED", data.option]
+          : key === "driver_temp_setpoint"
+            ? [
+                "DRIVER_TEMP",
+                String(data.value),
+                this.state("DRIVER_TEMP")?.attributes?.unit_of_measurement ||
+                  "°C",
+              ]
+            : null;
+      const simulated =
+        hvac ||
+        (seatCall
+          ? [seatCall.key.toUpperCase(), seatCall.data.option]
+          : ({
+              doors_lock: ["LOCK_STATUS", "off"],
+              doors_unlock: ["LOCK_STATUS", "on"],
+              trunk_activate: [
+                "TRUNK_OPEN",
+                flagValue(this.state?.("TRUNK_OPEN")) === 1 ? "off" : "on",
+              ],
+              [climateOptionPrefix + "Off"]: ["CLIMATE_ON", "off"],
+              driver_seat_heat_med: ["SEAT_HEAT_DRIVER", "Medium"],
+              driver_seat_heat_off: ["SEAT_HEAT_DRIVER", "Off"],
+              passenger_seat_heat_med: ["SEAT_HEAT_PASSENGER", "Medium"],
+              passenger_seat_heat_off: ["SEAT_HEAT_PASSENGER", "Off"],
+              steering_wheel_heat: [
+                "STEERING_WHEEL_HEAT",
+                service === "turn_on" ? "on" : "off",
+              ],
+            }[key] ??
+            (key.startsWith(climateOptionPrefix)
+              ? ["CLIMATE_ON", "on"]
+              : null)));
       if (simulated) {
-        states[simulated[0]] = [simulated[1]];
+        states[simulated[0]] = [simulated[1], simulated[2]];
         this.cfg.demo_states = states;
       }
       this.notice = "Demo: " + label + " simulated. No vehicle command sent.";
@@ -917,19 +1056,11 @@ class OceanControlCentre extends HTMLElement {
         );
       return;
     }
-    const call = commandTarget(domain, key, service);
+    const call = commandTarget(domain, key, service, data);
     domain = call.domain;
     const target = this.id(domain, call.key),
       state = this._hass?.states[target];
-    if (
-      !target ||
-      !state ||
-      state.state === "unavailable" ||
-      (domain === "switch" && missing(state)) ||
-      (domain === "select" &&
-        !state.attributes?.options?.includes(call.data.option))
-    )
-      return;
+    if (!target || !validCommandState(call, state)) return;
     const generation = this.generation,
       device = this.device;
     this.approvalPending = true;
@@ -946,16 +1077,12 @@ class OceanControlCentre extends HTMLElement {
       device !== this.device ||
       !this.cfg.remote_controls ||
       this.id(domain, call.key) !== target ||
-      !latest ||
-      latest.state === "unavailable" ||
-      (domain === "switch" && missing(latest)) ||
-      (domain === "select" &&
-        !latest.attributes?.options?.includes(call.data.option))
+      !validCommandState(call, latest)
     )
       return;
     this.beginLockRequest?.(key);
     this.beginBootRequest?.(key);
-    this.beginComfortRequest?.(key, service);
+    this.beginComfortRequest?.(key, service, data);
     this.busy = true;
     this.notice = "Sending " + label + "…";
     this.render();
@@ -973,7 +1100,7 @@ class OceanControlCentre extends HTMLElement {
       if (generation !== this.generation || device !== this.device) return;
       if (key.startsWith("doors_")) this.clearLockRequest?.();
       if (key === "trunk_activate") this.clearBootRequest?.();
-      this.clearComfortRequest?.(comfortTarget(key, service)?.stateKey);
+      this.clearComfortRequest?.(comfortTarget(key, service, data)?.stateKey);
       this.notice =
         "Command failed. Check the integration and try again manually.";
     } finally {
@@ -1165,7 +1292,7 @@ class OceanControlCentre extends HTMLElement {
     return `<div class="chart"><div class="chart-title"><span>${esc(label)} <span class="chart-unit">(${esc(unit)})</span></span><strong>Latest ${esc(format(values.at(-1).v) + " " + unit)}</strong></div><svg viewBox="0 0 306 100" role="img" aria-label="${esc(desc)}"><path class="chart-grid" d="M52 10H300 M52 48H300 M52 86H300"/>${ticks}<path class="chart-line" d="${path}"/></svg><div class="chart-time"><small>${esc(time(begin))}</small><small>${esc(time(begin + span))}</small></div><div class="chart-legend"><span><i></i>${esc(label)}</span><span>Min ${esc(format(minimum) + " " + unit)} · Max ${esc(format(maximum) + " " + unit)}</span></div></div>`;
   }
 
-  visualReadout(key, label, icon, css = "") {
+  visualReadout(key, label, icon, css = "", action = null) {
     const id = this.state(key)?.entity_id,
       value = this.value(key),
       pending =
@@ -1195,18 +1322,97 @@ class OceanControlCentre extends HTMLElement {
         : ["On", "High", "Medium", "Low"].includes(value)
           ? "is-active"
           : "";
-    const tag = id ? "button" : "div";
-    return `<${tag} class="visual-readout ${tone} ${css} ${pending ? "is-pending" : ""}" ${pending ? 'aria-busy="true"' : ""} ${id ? `data-detail="${esc(id)}"` : 'role="group"'} aria-label="${esc(label + ": " + shown)}">${controlIcon(icon, key.startsWith("SEAT_HEAT_") ? { Off: 0, Low: 1, Medium: 2, High: 3 }[value] : null)}<span class="readout-copy"><span>${esc(label)}</span><strong>${esc(shown)}</strong></span></${tag}>`;
+    const tag = id || action ? "button" : "div";
+    const attrs = action
+      ? `data-hvac-toggle="${esc(key)}" data-control="hvac-${esc(key)}" data-command-label="${esc((flagValue(this.state(key)) === 1 ? "Turn off " : "Turn on ") + label)}" aria-pressed="${flagValue(this.state(key)) === 1}" ${action.disabled || pending || this.busy ? "disabled" : ""}`
+      : id
+        ? `data-detail="${esc(id)}"`
+        : 'role="group"';
+    return `<${tag} class="visual-readout ${tone} ${css} ${pending ? "is-pending" : ""}" ${pending ? 'aria-busy="true"' : ""} ${attrs} aria-label="${esc(label + ": " + shown)}">${controlIcon(icon, key.startsWith("SEAT_HEAT_") ? { Off: 0, Low: 1, Medium: 2, High: 3 }[value] : null)}<span class="readout-copy"><span>${esc(label)}</span><strong>${esc(shown)}</strong></span></${tag}>`;
+  }
+  hvacEntity(domain, key) {
+    if (this.cfg.demo) {
+      if (key === "driver_temp_setpoint")
+        return {
+          ...this.state("DRIVER_TEMP"),
+          attributes: {
+            min: 18,
+            max: 32,
+            step: 0.5,
+            unit_of_measurement: "°C",
+          },
+        };
+      if (key === "climate_fan_speed")
+        return {
+          ...this.state("FAN_SPEED"),
+          attributes: { options: ["Off", "1", "2", "3", "4", "5", "6", "7"] },
+        };
+      return this.state(hvacStateKeys[key]);
+    }
+    return this._hass?.states[this.id(domain, key)] || null;
+  }
+  hvacReadout(key, label, icon, css = "") {
+    const entity = this.hvacEntity("switch", hvacSwitches[key]);
+    return this.visualReadout(
+      key,
+      label,
+      icon,
+      css,
+      entity && this.cfg.remote_controls
+        ? { disabled: missing(entity) || flagValue(this.state(key)) === null }
+        : null,
+    );
+  }
+  driverTemperature() {
+    const entity = this.hvacEntity("number", "driver_temp_setpoint");
+    if (!entity || !this.cfg.remote_controls)
+      return this.visualReadout(
+        "DRIVER_TEMP",
+        "Driver setpoint",
+        "temperature",
+        "zone-setpoint",
+      );
+    const value = this.temperatureDraft ?? numeric(this.state("DRIVER_TEMP"));
+    const {
+      min,
+      max,
+      step,
+      unit_of_measurement: unit,
+    } = entity.attributes || {};
+    const disabled =
+      this.busy ||
+      this.comfortPending?.has("DRIVER_TEMP") ||
+      missing(entity) ||
+      value === null ||
+      ![min, max, step].every(Number.isFinite) ||
+      step <= 0;
+    return `<div class="temperature-control" role="group" aria-label="Driver temperature">
+      <span class="temperature-label">Driver setpoint</span><div class="temperature-adjust">
+      <button data-temperature-step="-1" data-control="temperature-decrease" aria-label="Decrease driver temperature" ${disabled || value <= min ? "disabled" : ""}>−</button>
+      ${this.visualReadout("DRIVER_TEMP", "Driver setpoint", "temperature", "zone-setpoint").replace(/<strong>.*?<\/strong>/, this.temperatureDraft == null ? "$&" : `<strong>${esc(new Intl.NumberFormat(this._hass?.locale?.language, { maximumFractionDigits: 2 }).format(value))} ${esc(unit || "")}</strong>`)}
+      <button data-temperature-step="1" data-control="temperature-increase" aria-label="Increase driver temperature" ${disabled || value >= max ? "disabled" : ""}>+</button></div>
+      ${this.temperatureDraft !== null && this.temperatureDraft !== undefined ? `<button class="temperature-apply" data-temperature-apply data-control="temperature-apply" ${disabled ? "disabled" : ""}>Set ${esc(new Intl.NumberFormat(this._hass?.locale?.language, { maximumFractionDigits: 2 }).format(value))} ${esc(unit || "")}</button>` : ""}</div>`;
+  }
+  fanControl() {
+    const entity = this.hvacEntity("select", "climate_fan_speed");
+    if (!entity || !this.cfg.remote_controls)
+      return this.visualReadout("FAN_SPEED", "Fan speed", "fan");
+    const options = entity.attributes?.options || [],
+      value = this.state("FAN_SPEED")?.state;
+    const pending = this.comfortPending?.has("FAN_SPEED");
+    return `<label class="fan-control ${pending ? "is-pending" : ""}">${controlIcon("fan")}<span>Fan speed</span><select data-hvac-fan data-control="fan-speed" aria-label="Fan speed" ${missing(entity) || !options.length || pending || this.busy ? "disabled" : ""}>
+      ${!options.includes(value) ? '<option value="" selected disabled>Unknown</option>' : ""}
+      ${options.map((option) => `<option ${option === value ? "selected" : ""} value="${esc(option)}">${esc(option)}</option>`).join("")}</select>${pending ? '<small role="status">Setting fan…</small>' : ""}</label>`;
   }
   climate() {
     const seat = (key, label, setpoint) => {
       const value = this.value(key),
         level = { Off: 0, Low: 1, Medium: 2, High: 3 }[value];
-      return `<div class="seat ${level > 0 ? "heated" : ""}" data-seat="${key}">${this.visualReadout(key, label, "seat", "seat-readout")}${setpoint ? this.visualReadout(setpoint, label + " setpoint", "temperature", "zone-setpoint") : ""}</div>`;
+      return `<div class="seat ${level > 0 ? "heated" : ""}" data-seat="${key}">${this.visualReadout(key, label, "seat", "seat-readout")}${setpoint === "DRIVER_TEMP" ? this.driverTemperature() : setpoint ? this.visualReadout(setpoint, label + " setpoint", "temperature", "zone-setpoint") : ""}</div>`;
     };
     const driver = seat("SEAT_HEAT_DRIVER", "Driver", "DRIVER_TEMP"),
       passenger = seat("SEAT_HEAT_PASSENGER", "Passenger", "PASS_TEMP");
-    return `<div class="climate-visual"><div class="climate-temperatures">${this.visualReadout("OUTDOOR_TEMP", "Outside temperature", "outside")}${this.visualReadout("CLIMATE_ON", "Climate", "power")}</div><div class="cabin" aria-label="${this.cfg.steering === "lhd" ? "Left" : "Right"}-hand drive cabin"><div class="windscreen-readout">${this.visualReadout("FRONT_DEFROST", "Front defrost", "frontDefrost")}</div><div class="steering-position ${this.cfg.steering}">${this.visualReadout("STEERING_WHEEL_HEAT", "Steering heat", "steering")}</div><div class="cabin-front">${this.cfg.steering === "lhd" ? driver + passenger : passenger + driver}</div><div class="cabin-airflow">${this.visualReadout("FAN_SPEED", "Fan speed", "fan")}<div class="cabin-temperature">${this.visualReadout("CABIN_TEMP", "Cabin temperature", "temperature")}</div>${this.visualReadout("RECIRCULATION", "Recirculation", "recirculation")}<div class="climate-systems">${this.visualReadout("AC_STATE", "A/C", "snowflake")}${this.visualReadout("AC_AUTO", "Automatic", "auto")}</div></div><div class="cabin-rear">${seat("SEAT_HEAT_REAR_LEFT", "Rear left")}${seat("SEAT_HEAT_REAR_RIGHT", "Rear right")}</div><div class="rear-window-readout">${this.visualReadout("REAR_DEFROST", "Rear defrost", "rearDefrost")}</div></div><p class="visual-caption">${esc(this.value("CLIMATE_STATE"))} · Heat waves show Low / Medium / High</p>${!missing(this.state("AMBIENT_TEMP")) ? this.visualReadout("AMBIENT_TEMP", "Ambient", "temperature") : ""}</div>`;
+    return `<div class="climate-visual"><div class="climate-temperatures">${this.visualReadout("OUTDOOR_TEMP", "Outside temperature", "outside")}${this.visualReadout("CLIMATE_ON", "Climate", "power")}</div><div class="cabin" aria-label="${this.cfg.steering === "lhd" ? "Left" : "Right"}-hand drive cabin"><div class="windscreen-readout">${this.hvacReadout("FRONT_DEFROST", "Max defrost", "frontDefrost")}</div><div class="steering-position ${this.cfg.steering}">${this.visualReadout("STEERING_WHEEL_HEAT", "Steering heat", "steering")}</div><div class="cabin-front">${this.cfg.steering === "lhd" ? driver + passenger : passenger + driver}</div><div class="cabin-airflow">${this.fanControl()}<div class="cabin-temperature">${this.visualReadout("CABIN_TEMP", "Cabin temperature", "temperature")}</div>${this.hvacReadout("RECIRCULATION", "Recirculation", "recirculation")}<div class="climate-systems">${this.hvacReadout("AC_STATE", "A/C", "snowflake")}${this.hvacReadout("AC_AUTO", "Automatic", "auto")}${this.hvacReadout("SYNC_ON", "Sync", "sync")}</div></div><div class="cabin-rear">${seat("SEAT_HEAT_REAR_LEFT", "Rear left")}${seat("SEAT_HEAT_REAR_RIGHT", "Rear right")}</div><div class="rear-window-readout">${this.visualReadout("REAR_DEFROST", "Rear defrost", "rearDefrost")}</div></div>${!missing(this.state("AMBIENT_TEMP")) ? this.visualReadout("AMBIENT_TEMP", "Ambient", "temperature") : ""}</div>`;
   }
   orderStorageKey() {
     return (
@@ -1976,6 +2182,7 @@ class OceanControlCentre extends HTMLElement {
       this.clearBootRequest();
       this.clearComfortRequests();
       this.disposeTwin();
+      this.temperatureDraft = null;
       this.device = e.target.value || null;
       this.history = {};
       this.historyToken++;
@@ -2084,6 +2291,77 @@ class OceanControlCentre extends HTMLElement {
           ),
         ),
       );
+    this.shadowRoot.querySelectorAll("[data-hvac-toggle]").forEach((button) =>
+      this.listen(button, "click", () => {
+        const key = button.dataset.hvacToggle,
+          state = flagValue(this.state(key));
+        if (state === null) return;
+        this.command(
+          "switch",
+          hvacSwitches[key],
+          button.dataset.commandLabel,
+          state ? "turn_off" : "turn_on",
+        );
+      }),
+    );
+    this.listen(
+      this.shadowRoot.querySelector("[data-hvac-fan]"),
+      "change",
+      (event) =>
+        this.command(
+          "select",
+          "climate_fan_speed",
+          "Set fan speed to " + event.target.value,
+          "select_option",
+          { option: event.target.value },
+        ),
+    );
+    this.shadowRoot
+      .querySelectorAll("[data-temperature-step]")
+      .forEach((button) =>
+        this.listen(button, "click", () => {
+          const entity = this.hvacEntity("number", "driver_temp_setpoint");
+          if (!entity || missing(entity)) return;
+          const { min, max, step } = entity.attributes || {},
+            value = this.temperatureDraft ?? numeric(this.state("DRIVER_TEMP"));
+          if (
+            value === null ||
+            ![min, max, step].every(Number.isFinite) ||
+            step <= 0
+          )
+            return;
+          this.temperatureDraft = Number(
+            Math.min(
+              max,
+              Math.max(
+                min,
+                value + Number(button.dataset.temperatureStep) * step,
+              ),
+            ).toFixed(6),
+          );
+          this.render();
+        }),
+      );
+    this.listen(
+      this.shadowRoot.querySelector("[data-temperature-apply]"),
+      "click",
+      () => {
+        const value = this.temperatureDraft;
+        if (value === null || value === undefined) return;
+        this.temperatureDraft = null;
+        this.command(
+          "number",
+          "driver_temp_setpoint",
+          "Set driver temperature to " +
+            value +
+            " " +
+            (this.hvacEntity("number", "driver_temp_setpoint")?.attributes
+              ?.unit_of_measurement || ""),
+          "set_value",
+          { value },
+        );
+      },
+    );
     if (focusKey)
       this.shadowRoot
         .querySelector(

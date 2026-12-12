@@ -198,7 +198,7 @@ try {
       await card
         .locator(".cabin-airflow .climate-systems .visual-readout")
         .count(),
-      2,
+      3,
     );
     assert.equal(
       await card
@@ -1082,3 +1082,4 @@ try {
 
 await import("./ocean-comfort.browser.mjs");
 await import("./ocean-model.browser.mjs");
+await import("./ocean-hvac.browser.mjs");
