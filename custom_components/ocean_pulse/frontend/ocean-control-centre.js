@@ -1388,9 +1388,9 @@ class OceanControlCentre extends HTMLElement {
       step <= 0;
     return `<div class="temperature-control" role="group" aria-label="Driver temperature">
       <span class="temperature-label">Driver setpoint</span><div class="temperature-adjust">
-      <button data-temperature-step="-1" data-control="temperature-decrease" aria-label="Decrease driver temperature" ${disabled || value <= min ? "disabled" : ""}>−</button>
+      <button data-temperature-step="-1" data-control="temperature-decrease" aria-label="Decrease driver temperature" ${disabled || value <= min ? "disabled" : ""}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
       ${this.visualReadout("DRIVER_TEMP", "Driver setpoint", "temperature", "zone-setpoint").replace(/<strong>.*?<\/strong>/, this.temperatureDraft == null ? "$&" : `<strong>${esc(new Intl.NumberFormat(this._hass?.locale?.language, { maximumFractionDigits: 2 }).format(value))} ${esc(unit || "")}</strong>`)}
-      <button data-temperature-step="1" data-control="temperature-increase" aria-label="Increase driver temperature" ${disabled || value >= max ? "disabled" : ""}>+</button></div>
+      <button data-temperature-step="1" data-control="temperature-increase" aria-label="Increase driver temperature" ${disabled || value >= max ? "disabled" : ""}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 8h10M8 3v10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>
       ${this.temperatureDraft !== null && this.temperatureDraft !== undefined ? `<button class="temperature-apply" data-temperature-apply data-control="temperature-apply" ${disabled ? "disabled" : ""}>Set ${esc(new Intl.NumberFormat(this._hass?.locale?.language, { maximumFractionDigits: 2 }).format(value))} ${esc(unit || "")}</button>` : ""}</div>`;
   }
   fanControl() {
