@@ -104,3 +104,5 @@ Model and renderer assets are bundled locally. Preserve [NOTICE](NOTICE), [LICEN
 ## Model release review
 
 Before working on the dashboard, check [Model releases to review](docs/model-release-review.md). GitHub updates this list daily with newer model releases, their notes and review decisions. This tracks releases without automatically upgrading the bundled model.
+
+Road-distance display defaults to miles, mph and mi/kWh when HA’s country is GB, preserving metric temperature and other units. Elsewhere Automatic follows HA’s distance units. The card’s **Distance units** setting can explicitly choose Miles or Kilometres. Range, odometer and trip readings share the same preference; source entities and Recorder history are unchanged.

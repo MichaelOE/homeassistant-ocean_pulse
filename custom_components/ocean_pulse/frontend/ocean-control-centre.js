@@ -1,4 +1,4 @@
-import { styles } from "./ocean-styles.js";
+const { styles } = await import(new URL("./ocean-styles.js" + new URL(import.meta.url).search, import.meta.url));
 /* Ocean Control Centre — locally bundled Lovelace card. */
 const modelRevision = "3.1.0";
 const sections = {
@@ -155,15 +155,20 @@ const numeric = (s) =>
     ? null
     : Number(s.state);
 // Convert from the entity's displayed unit, never from an assumed native unit.
-const journeyReading = (key, state, hass) => {
+const journeyReading = (key, state, hass, cfg = {}) => {
   const distance = new Set([
+    "RANGE",
     "MILEAGE",
     "current_trip",
     "previous_trip_distance",
   ]);
   const speed = new Set(["previous_trip_avg_speed", "previous_trip_max_speed"]);
   const efficiency = key === "previous_trip_efficiency";
-  const length = hass?.config?.unit_system?.length;
+  const length = ["mi", "km"].includes(cfg.distance_unit)
+    ? cfg.distance_unit
+    : String(hass?.config?.country || "").toUpperCase() === "GB"
+      ? "mi"
+      : hass?.config?.unit_system?.length;
   if (
     missing(state) ||
     !["mi", "km"].includes(length) ||
@@ -250,6 +255,7 @@ const bootName = (card) =>
   );
 const defaults = {
   card_order: defaultCardOrder,
+  distance_unit: "auto",
   demo: false,
   remote_controls: true,
   confirm_commands: true,
@@ -771,7 +777,7 @@ class OceanControlCentre extends HTMLElement {
     return null;
   }
   value(key) {
-    const s = journeyReading(key, this.state(key), this._hass);
+    const s = journeyReading(key, this.state(key), this._hass, this.cfg);
     if (missing(s)) return "—";
     let v = s.state;
     const binary =
@@ -1880,7 +1886,7 @@ class OceanControlCentre extends HTMLElement {
     const picker =
       climate === 1
         ? ""
-        : `<select data-climate-start data-control="${control}" id="${scope}-climate-start" aria-label="Start climate" ${disabled || !ordered.length ? "disabled" : ""}><option value="" selected disabled hidden>Choose climate duration</option>${climate === null ? '<option value="Off">Stop climate</option>' : ""}<optgroup label="Choose climate duration">${ordered.map((option) => `<option value="${esc(option)}">${esc(option + (option === duration ? " (last used)" : ""))}</option>`).join("")}</optgroup></select>`;
+        : `<select data-climate-start data-control="${control}" id="${scope}-climate-start" aria-label="Start climate" ${disabled || !ordered.length ? "disabled" : ""}><option value="" selected disabled>Choose climate duration</option>${climate === null ? '<option value="Off">Stop climate</option>' : ""}${ordered.map((option) => `<option value="${esc(option)}">${esc(option + (option === duration ? " (last used)" : ""))}</option>`).join("")}</select>`;
     const html = `<${tag} class="${css}" ${action} ${pending ? 'aria-busy="true"' : ""}>${picker}${content}</${tag}>`;
     return scope === "quick"
       ? `<div class="climate-command">${html}</div>`
@@ -2652,6 +2658,11 @@ class OceanControlCentreEditor extends HTMLElement {
           ["Left-hand drive", "lhd"],
         ],
         this.cfg.steering,
+      ) +
+      '</select></label><label>Distance units<select data-key="distance_unit">' +
+      opts(
+        [["Automatic (UK miles; otherwise HA)", "auto"], ["Miles", "mi"], ["Kilometres", "km"]],
+        this.cfg.distance_unit || "auto",
       ) +
       '</select></label><label class="check"><input type="checkbox" data-key="enable_3d" ' +
       (this.cfg.enable_3d ? "checked" : "") +

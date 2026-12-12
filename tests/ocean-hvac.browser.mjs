@@ -8,8 +8,16 @@ try {
     const page = await browser.newPage({ viewport: { width, height: 1000 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    const moduleRequests = [];
+    page.on("request", (request) => moduleRequests.push(request.url()));
+    await page.route("**/demo.html?ha=1", async (route) => {
+      const response = await route.fetch();
+      const html = (await response.text()).replace('./ocean-control-centre.js"', './ocean-control-centre.js?v=upgrade-test"');
+      await route.fulfill({response, body: html});
+    });
     await page.goto(base + "/demo.html?ha=1");
     await page.locator(".quick-controls").waitFor();
+    assert.ok(moduleRequests.some((url) => url.endsWith("/ocean-styles.js?v=upgrade-test")), "Stylesheet must inherit the module cache version");
     await page.evaluate(() => {
       const c = document.querySelector("#card");
       c.setConfig({
@@ -100,6 +108,7 @@ try {
           { unit_of_measurement: "km/kWh" },
         ],
         ["sensor", "CABIN_TEMP", "19.5", { unit_of_measurement: "°C" }],
+        ["sensor", "PASS_TEMP", "20", { unit_of_measurement: "°C" }],
       ];
       c.rows = specs.map(([domain, key]) => ({
         entity_id: domain + ".synthetic_" + key.toLowerCase(),
@@ -322,6 +331,31 @@ try {
         .isHidden(),
       true,
     );
+    // HA renders reported sensor values as detail buttons, unlike demo divs.
+    // Only +/- controls may be hidden or constrained to their small widths.
+    const passengerValue = climate.locator('[aria-label="Passenger temperature"] .zone-setpoint');
+    assert.equal(await passengerValue.isVisible(), true);
+    assert.match(await passengerValue.innerText(), /20 °C/);
+    await passengerValue.evaluate((readout) => {
+      if (readout.tagName !== "BUTTON") throw new Error("Expected real sensor detail button");
+    });
+    const temperatureGeometry = await climate.locator(".temperature-adjust").evaluateAll((rows) =>
+      rows.map((row) => {
+        const parts = [...row.children].map((node) => {
+          const b = node.getBoundingClientRect();
+          return {left: b.left, right: b.right, width: b.width, centre: b.left + b.width / 2};
+        });
+        const text = row.querySelector("strong");
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const b = range.getBoundingClientRect();
+        return {parts, text: {left:b.left, right:b.right, centre:b.left + b.width/2}};
+      }));
+    for (const {parts, text} of temperatureGeometry) {
+      assert.ok(parts[1].width >= 52, "Setpoint needs room between +/- buttons");
+      assert.ok(text.left >= parts[0].right && text.right <= parts[2].left, "Setpoint must not overlap +/- buttons");
+      assert.ok(Math.abs(text.centre - parts[1].centre) < 1, "Setpoint text must be centred");
+    }
     const adjustSizes = await climate
       .locator(".temperature-adjust")
       .evaluateAll((nodes) =>
@@ -434,6 +468,20 @@ try {
     });
     assert.doesNotMatch(await trips.innerText(), /\bmi\b|mph/);
     assert.match(await trips.innerText(), /16.1 km/);
+    await page.evaluate(() => {
+      const c = document.querySelector("#card");
+      c._hass.config.country = "GB";
+      c.render();
+    });
+    assert.match(await trips.innerText(), /10 mi/);
+    assert.match(await trips.innerText(), /4 mi\/kWh/);
+    await page.evaluate(() => {
+      const c = document.querySelector("#card");
+      c.cfg.distance_unit = "km";
+      c.render();
+    });
+    assert.match(await trips.innerText(), /16.1 km/);
+    assert.doesNotMatch(await trips.innerText(), /\bmi\b|mph/);
     // Approval stays explicit and cancellation sends nothing.
     await page.evaluate(() => {
       const c = document.querySelector("#card");
@@ -484,11 +532,13 @@ try {
       );
     };
 
-    for (const picker of await card.locator("[data-climate-start]").all())
-      assert.equal(
-        await picker.locator('option[value=""]').getAttribute("hidden"),
-        "",
-      );
+    for (const picker of await card.locator("[data-climate-start]").all()) {
+      const heading = picker.locator('option[value=""]');
+      assert.equal(await heading.getAttribute("hidden"), null);
+      assert.equal(await heading.getAttribute("disabled"), "");
+      assert.equal(await heading.textContent(), "Choose climate duration");
+      assert.equal(await picker.locator("optgroup").count(), 0, "Native menu must not repeat the heading");
+    }
 
     await climate.locator("[data-climate-start]").selectOption("30 min");
     await stableClimateSize();

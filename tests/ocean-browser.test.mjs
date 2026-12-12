@@ -60,6 +60,7 @@ try {
         external.push(r.url());
     });
     await page.goto(`${previewBase}/demo.html`);
+    await page.waitForFunction(() => !!customElements.get("ocean-control-centre"));
     const card = page.locator("ocean-control-centre");
     await card.getByText("72 %", { exact: true }).first().waitFor();
     await page.waitForFunction(

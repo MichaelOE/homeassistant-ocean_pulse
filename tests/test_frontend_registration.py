@@ -22,6 +22,7 @@ class Resources:
         self.loaded = False
         self.items = []
         self.async_create_item = AsyncMock()
+        self.async_update_item = AsyncMock()
     async def async_load(self):
         self.items = [{"url": "/existing.js", "type": "module"}]
     def async_items(self):
@@ -37,12 +38,24 @@ class RegistrationTests(unittest.IsolatedAsyncioTestCase):
         resources.async_create_item.assert_awaited_once_with({"url": module.RESOURCE_URL, "res_type": "module"})
         self.assertEqual(resources.items, [{"url": "/existing.js", "type": "module"}])
 
-    async def test_existing_versioned_resource_is_not_duplicated(self):
+    async def test_existing_resource_is_updated_in_place(self):
+        for previous in (module.RESOURCE_PATH, module.RESOURCE_PATH + "?v=old"):
+            resources = Resources()
+            resources.loaded = True
+            other = {"id": "production", "url": "/ocean_control_centre/ocean-control-centre.js"}
+            resources.items = [other, {"id": "dev", "url": previous}]
+            await module.async_register_resource(types.SimpleNamespace(data={"lovelace": {"resources": resources}}))
+            resources.async_create_item.assert_not_called()
+            resources.async_update_item.assert_awaited_once_with("dev", {"url": module.RESOURCE_URL, "res_type": "module"})
+            self.assertEqual(resources.items[0], other)
+
+    async def test_current_resource_needs_no_update(self):
         resources = Resources()
         resources.loaded = True
-        resources.items = [{"url": module.RESOURCE_URL + "?v=old"}]
+        resources.items = [{"id": "dev", "url": module.RESOURCE_URL}]
         await module.async_register_resource(types.SimpleNamespace(data={"lovelace": {"resources": resources}}))
         resources.async_create_item.assert_not_called()
+        resources.async_update_item.assert_not_called()
 
     async def test_yaml_missing_and_error_are_optional(self):
         for data in ({}, {"lovelace": {"resources": object()}}, {"lovelace": types.SimpleNamespace(resources=object())}):

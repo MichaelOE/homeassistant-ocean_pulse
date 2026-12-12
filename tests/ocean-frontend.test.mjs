@@ -7,7 +7,7 @@ const path = new URL(
   import.meta.url,
 );
 const source = readFileSync(path, "utf8")
-  .replace(/^import .*;\n/, "")
+  .replace(/^const \{ styles \} = await import.*;\n/, "")
   .replaceAll("import.meta.url", '"http://localhost/card.js"')
   .replace("import.meta.url", '"http://localhost/card.js"')
   .replace("import.meta.url", '"http://localhost/card.js"');
@@ -1285,4 +1285,29 @@ test("shared Set submits only writable changed zones and preserves edits if appr
   assert.equal(c.temperatureChanges().length, 0);
   assert.equal(c.comfortPending.has("DRIVER_TEMP"), true);
   assert.equal(c.comfortPending.has("PASS_TEMP"), true);
+});
+
+test("UK road units use miles alongside metric climate, with explicit distance overrides", () => {
+  const c = hvacCard();
+  c._hass.config = {country: "GB", unit_system: {length: "km", temperature: "°C"}};
+  c.state = (key) => ({state: key === "CABIN_TEMP" ? "20" : "16.09344", attributes: {unit_of_measurement: key === "CABIN_TEMP" ? "°C" : key.includes("speed") ? "km/h" : key.includes("efficiency") ? "km/kWh" : "km"}});
+  for (const key of ["RANGE", "MILEAGE", "current_trip", "previous_trip_distance"]) assert.equal(c.value(key), "10 mi");
+  assert.equal(c.value("previous_trip_avg_speed"), "10 mph");
+  assert.equal(c.value("previous_trip_efficiency"), "10 mi/kWh");
+  assert.equal(c.value("CABIN_TEMP"), "20 °C");
+  c.cfg.distance_unit = "km";
+  assert.equal(c.value("current_trip"), "16.1 km");
+  c.cfg.distance_unit = "auto";
+  c._hass.config.country = "DE";
+  assert.equal(c.value("current_trip"), "16.1 km");
+  c.cfg.distance_unit = "mi";
+  assert.equal(c.value("current_trip"), "10 mi");
+  c.cfg.distance_unit = "auto";
+  c._hass.config.country = "US";
+  c._hass.config.unit_system.length = "mi";
+  assert.equal(c.value("current_trip"), "10 mi");
+  c._hass.config.country = null;
+  c._hass.config.unit_system.length = "km";
+  c._hass.locale.language = "en-GB";
+  assert.equal(c.value("current_trip"), "16.1 km", "Language alone must not change road units");
 });
