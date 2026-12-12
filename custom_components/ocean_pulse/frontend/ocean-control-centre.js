@@ -194,6 +194,7 @@ const journeyReading = (key, state, hass) => {
   };
 };
 const hvacSwitches = {
+  STEERING_WHEEL_HEAT: "steering_wheel_heat",
   AC_STATE: "ac",
   AC_AUTO: "climate_auto",
   SYNC_ON: "climate_sync",
@@ -1445,7 +1446,7 @@ class OceanControlCentre extends HTMLElement {
     };
     const driver = seat("SEAT_HEAT_DRIVER", "Driver", "DRIVER_TEMP"),
       passenger = seat("SEAT_HEAT_PASSENGER", "Passenger", "PASS_TEMP");
-    return `<div class="climate-visual"><div class="climate-temperatures">${this.visualReadout("OUTDOOR_TEMP", "Outside temperature", "outside")}${this.climateCommandControls("panel")}</div><div class="cabin" aria-label="${this.cfg.steering === "lhd" ? "Left" : "Right"}-hand drive cabin"><div class="windscreen-readout">${this.hvacReadout("FRONT_DEFROST", "Max defrost", "frontDefrost")}</div><div class="steering-position ${this.cfg.steering}">${this.visualReadout("STEERING_WHEEL_HEAT", "Steering heat", "steering")}</div><div class="cabin-front">${this.cfg.steering === "lhd" ? driver + passenger : passenger + driver}</div><div class="cabin-airflow">${this.fanControl()}<div class="cabin-temperature">${this.visualReadout("CABIN_TEMP", "Cabin temperature", "temperature")}</div>${this.hvacReadout("RECIRCULATION", "Recirculation", "recirculation")}<div class="climate-systems">${this.hvacReadout("AC_STATE", "A/C", "snowflake")}${this.hvacReadout("AC_AUTO", "Automatic", "auto")}${this.hvacReadout("SYNC_ON", "Sync", "sync")}</div></div><div class="cabin-rear">${seat("SEAT_HEAT_REAR_LEFT", "Rear left")}${seat("SEAT_HEAT_REAR_RIGHT", "Rear right")}</div><div class="rear-window-readout">${this.visualReadout("REAR_DEFROST", "Rear defrost", "rearDefrost")}</div></div>${!missing(this.state("AMBIENT_TEMP")) ? this.visualReadout("AMBIENT_TEMP", "Ambient", "temperature") : ""}</div>`;
+    return `<div class="climate-visual"><div class="climate-temperatures">${this.visualReadout("OUTDOOR_TEMP", "Outside temperature", "outside")}${this.climateCommandControls("panel")}</div><div class="cabin" aria-label="${this.cfg.steering === "lhd" ? "Left" : "Right"}-hand drive cabin"><div class="windscreen-readout">${this.hvacReadout("FRONT_DEFROST", "Max defrost", "frontDefrost")}</div><div class="steering-position">${this.hvacReadout("STEERING_WHEEL_HEAT", "Steering heat", "steering")}</div><div class="cabin-front">${this.cfg.steering === "lhd" ? driver + passenger : passenger + driver}</div><div class="cabin-airflow">${this.fanControl()}<div class="cabin-temperature">${this.visualReadout("CABIN_TEMP", "Cabin temperature", "temperature")}</div>${this.hvacReadout("RECIRCULATION", "Recirculation", "recirculation")}<div class="climate-systems">${this.hvacReadout("AC_STATE", "A/C", "snowflake")}${this.hvacReadout("AC_AUTO", "Automatic", "auto")}${this.hvacReadout("SYNC_ON", "Sync", "sync")}</div></div><div class="cabin-rear">${seat("SEAT_HEAT_REAR_LEFT", "Rear left")}${seat("SEAT_HEAT_REAR_RIGHT", "Rear right")}</div><div class="rear-window-readout">${this.visualReadout("REAR_DEFROST", "Rear defrost", "rearDefrost")}</div></div>${!missing(this.state("AMBIENT_TEMP")) ? this.visualReadout("AMBIENT_TEMP", "Ambient", "temperature") : ""}</div>`;
   }
   orderStorageKey() {
     return (
@@ -1797,7 +1798,7 @@ class OceanControlCentre extends HTMLElement {
     const picker =
       climate === 1
         ? ""
-        : `<select data-climate-start data-control="${control}" id="${scope}-climate-start" aria-label="Start climate" ${disabled || !ordered.length ? "disabled" : ""}><option value="" selected disabled>Choose climate duration</option>${climate === null ? '<option value="Off">Stop climate</option>' : ""}${ordered.map((option) => `<option value="${esc(option)}">${esc(option + (option === duration ? " (last used)" : ""))}</option>`).join("")}</select>`;
+        : `<select data-climate-start data-control="${control}" id="${scope}-climate-start" aria-label="Start climate" ${disabled || !ordered.length ? "disabled" : ""}><option value="" selected disabled hidden>Choose climate duration</option>${climate === null ? '<option value="Off">Stop climate</option>' : ""}${ordered.map((option) => `<option value="${esc(option)}">${esc(option + (option === duration ? " (last used)" : ""))}</option>`).join("")}</select>`;
     const html = `<${tag} class="${css}" ${action} ${pending ? 'aria-busy="true"' : ""}>${picker}${content}</${tag}>`;
     return scope === "quick"
       ? `<div class="climate-command">${html}</div>`

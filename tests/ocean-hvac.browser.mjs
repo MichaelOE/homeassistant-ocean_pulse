@@ -28,6 +28,7 @@ try {
           "climate_sync",
           "recirculation",
           "max_defrost",
+          "steering_wheel_heat",
         ].map((key) => [
           "switch",
           key,
@@ -320,7 +321,24 @@ try {
     });
     const quick = card.locator(".quick-controls");
     // Climate is a single status/control tile: time picker when off, direct stop when on.
+    const climateSize = await climate.locator(".climate-toggle").boundingBox();
+    const stableClimateSize = async () => {
+      const current = await climate.locator(".climate-toggle").boundingBox();
+      assert.ok(
+        Math.abs(current.width - climateSize.width) < 0.5 &&
+          Math.abs(current.height - climateSize.height) < 0.5,
+        "Climate control keeps its size in every state",
+      );
+    };
+
+    for (const picker of await card.locator("[data-climate-start]").all())
+      assert.equal(
+        await picker.locator('option[value=""]').getAttribute("hidden"),
+        "",
+      );
+
     await climate.locator("[data-climate-start]").selectOption("30 min");
+    await stableClimateSize();
     assert.deepEqual(await page.evaluate(() => window.hvacCalls.at(-1)), [
       "select",
       "select_option",
@@ -331,6 +349,19 @@ try {
         await scope.locator(".climate-toggle").getAttribute("aria-busy"),
         "true",
       );
+
+    for (const alignment of await card
+      .locator(".climate-toggle .action-label,.climate-toggle .readout-copy")
+      .evaluateAll((copies) =>
+        copies.map((copy) => {
+          const label = copy.querySelector("span").getBoundingClientRect(),
+            status = copy.querySelector("strong").getBoundingClientRect();
+          return Math.abs(
+            (label.left + label.right - status.left - status.right) / 2,
+          );
+        }),
+      ))
+      assert.ok(alignment < 1, `Climate caption offset: ${alignment}px`);
     await page.evaluate(() => {
       const c = document.querySelector("#card"),
         s = c._hass.states["binary_sensor.synthetic_climate_on"];
@@ -344,9 +375,11 @@ try {
         .count(),
       2,
     );
+    await stableClimateSize();
     await quick
       .getByRole("button", { name: "Stop climate", exact: true })
       .click();
+    await stableClimateSize();
     assert.deepEqual(await page.evaluate(() => window.hvacCalls.at(-1)), [
       "select",
       "select_option",
@@ -359,6 +392,7 @@ try {
       s.last_updated = "stopped";
       c.render();
     });
+    await stableClimateSize();
     for (const scope of [quick, climate])
       assert.equal(
         await scope
@@ -427,12 +461,51 @@ try {
       true,
       "No horizontal page overflow",
     );
+
+    const wheel = climate.locator('[data-hvac-toggle="STEERING_WHEEL_HEAT"]');
+    await wheel.click();
+    assert.deepEqual(await page.evaluate(() => window.hvacCalls.at(-1)), [
+      "switch",
+      "turn_on",
+      { entity_id: "switch.synthetic_steering_wheel_heat" },
+    ]);
+    assert.equal(await wheel.getAttribute("aria-busy"), "true");
+    assert.equal(
+      await quick
+        .locator('[data-control="steering_wheel_heat"]')
+        .getAttribute("aria-busy"),
+      "true",
+    );
+    await page.evaluate(() => {
+      const c = document.querySelector("#card"),
+        s = c._hass.states["switch.synthetic_steering_wheel_heat"];
+      s.state = "on";
+      s.attributes.reported_state = "on";
+      s.last_updated = "confirmed";
+      c.render();
+    });
+    assert.equal(await wheel.getAttribute("aria-pressed"), "true");
+    assert.equal(await wheel.getAttribute("aria-busy"), null);
     for (const steering of ["lhd", "rhd"]) {
       await page.evaluate((steering) => {
         const c = document.querySelector("#card");
         c.cfg.steering = steering;
         c.render();
       }, steering);
+
+      const wheelCentre = await climate
+        .locator(".steering-position")
+        .evaluate((position) => {
+          const box = position.getBoundingClientRect(),
+            button = position.querySelector("button").getBoundingClientRect();
+          return Math.abs(
+            (box.left + box.right - button.left - button.right) / 2,
+          );
+        });
+      assert.ok(
+        wheelCentre < 1,
+        `Steering heat offset in ${steering}: ${wheelCentre}px`,
+      );
       const sides = await climate
         .locator(".cabin-front .seat")
         .evaluateAll((nodes) => nodes.map((n) => n.dataset.seat));
