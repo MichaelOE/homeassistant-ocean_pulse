@@ -113,6 +113,18 @@ try {
     });
     const card = page.locator("ocean-control-centre");
     const climate = card.locator("#ocean-section-climate");
+    const fanOffset = await climate
+      .locator(".fan-select")
+      .evaluate((wrapper) => {
+        const value = wrapper.querySelector(".fan-select-value");
+        const range = document.createRange();
+        range.selectNodeContents(value);
+        const text = range.getBoundingClientRect(),
+          box = wrapper.getBoundingClientRect();
+        return Math.abs((text.left + text.right - box.left - box.right) / 2);
+      });
+    assert.ok(fanOffset < 0.5, `Fan value is offset by ${fanOffset}px`);
+
     for (const key of [
       "AC_STATE",
       "AC_AUTO",

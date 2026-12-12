@@ -1400,9 +1400,9 @@ class OceanControlCentre extends HTMLElement {
     const options = entity.attributes?.options || [],
       value = this.state("FAN_SPEED")?.state;
     const pending = this.comfortPending?.has("FAN_SPEED");
-    return `<label class="fan-control ${pending ? "is-pending" : ""}">${controlIcon("fan")}<span>Fan speed</span><select data-hvac-fan data-control="fan-speed" aria-label="Fan speed" ${missing(entity) || !options.length || pending || this.busy ? "disabled" : ""}>
+    return `<label class="fan-control ${pending ? "is-pending" : ""}">${controlIcon("fan")}<span>Fan speed</span><span class="fan-select"><select data-hvac-fan data-control="fan-speed" aria-label="Fan speed" ${missing(entity) || !options.length || pending || this.busy ? "disabled" : ""}>
       ${!options.includes(value) ? '<option value="" selected disabled>Unknown</option>' : ""}
-      ${options.map((option) => `<option ${option === value ? "selected" : ""} value="${esc(option)}">${esc(option)}</option>`).join("")}</select>${pending ? '<small role="status">Setting fan…</small>' : ""}</label>`;
+      ${options.map((option) => `<option ${option === value ? "selected" : ""} value="${esc(option)}">${esc(option)}</option>`).join("")}</select><span class="fan-select-value" aria-hidden="true">${esc(options.includes(value) ? value : "—")}</span></span>${pending ? '<small role="status">Setting fan…</small>' : ""}</label>`;
   }
   climate() {
     const seat = (key, label, setpoint) => {
