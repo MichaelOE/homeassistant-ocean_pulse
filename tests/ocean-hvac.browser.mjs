@@ -34,6 +34,23 @@ try {
           "off",
           { reported_state: "off", command_pending: false },
         ]),
+        ...["driver", "passenger", "rear_left", "rear_right"].map((side) => [
+          "select",
+          "seat_heat_" + side,
+          "Off",
+          {
+            options: ["Off", "Low", "Medium", "High"],
+            reported_state: "Off",
+            command_pending: false,
+          },
+        ]),
+        [
+          "select",
+          "cabin_climate",
+          "Off",
+          { options: ["Off", "5 min", "15 min", "30 min"] },
+        ],
+        ["binary_sensor", "CLIMATE_ON", "off", {}],
         [
           "number",
           "driver_temp_setpoint",
@@ -114,9 +131,9 @@ try {
     const card = page.locator("ocean-control-centre");
     const climate = card.locator("#ocean-section-climate");
     const fanOffset = await climate
-      .locator(".fan-select")
+      .locator(".fan-speed-badge")
       .evaluate((wrapper) => {
-        const value = wrapper.querySelector(".fan-select-value");
+        const value = wrapper;
         const range = document.createRange();
         range.selectNodeContents(value);
         const text = range.getBoundingClientRect(),
@@ -124,6 +141,24 @@ try {
         return Math.abs((text.left + text.right - box.left - box.right) / 2);
       });
     assert.ok(fanOffset < 0.5, `Fan value is offset by ${fanOffset}px`);
+    for (const bounds of await climate
+      .locator(".seat-selector select")
+      .evaluateAll((selects) =>
+        selects.map((select) => {
+          const picker = select.getBoundingClientRect(),
+            tile = select.closest("label").getBoundingClientRect();
+          return {
+            width: Math.abs(picker.width - tile.width),
+            height: Math.abs(picker.height - tile.height),
+            x: Math.abs(picker.x - tile.x),
+            y: Math.abs(picker.y - tile.y),
+          };
+        }),
+      ))
+      assert.ok(
+        Object.values(bounds).every((value) => value < 1),
+        JSON.stringify(bounds),
+      );
 
     for (const key of [
       "AC_STATE",
@@ -255,6 +290,136 @@ try {
     await page.getByRole("dialog", { name: "Send vehicle command" }).waitFor();
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     assert.equal(await page.evaluate(() => window.hvacCalls.length), 7);
+    for (const [selector, option] of [
+      ["[data-hvac-fan]", "6"],
+      ['[data-seat-select="SEAT_HEAT_DRIVER"]', "Low"],
+      ["[data-climate-start]", "5 min"],
+    ]) {
+      const picker = climate.locator(selector);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await picker.selectOption(option);
+        await page
+          .getByRole("dialog", { name: "Send vehicle command" })
+          .waitFor();
+        await page.getByRole("button", { name: "Cancel", exact: true }).click();
+        assert.equal(await page.evaluate(() => window.hvacCalls.length), 7);
+      }
+    }
+    assert.equal(
+      await climate
+        .locator(".level-select,.fan-select,[data-climate-duration]")
+        .count(),
+      0,
+      "Icon tiles have no separate dropdown fields",
+    );
+
+    await page.evaluate(() => {
+      const c = document.querySelector("#card");
+      c.cfg.confirm_commands = false;
+      c.render();
+    });
+    const quick = card.locator(".quick-controls");
+    // Climate is a single status/control tile: time picker when off, direct stop when on.
+    await climate.locator("[data-climate-start]").selectOption("30 min");
+    assert.deepEqual(await page.evaluate(() => window.hvacCalls.at(-1)), [
+      "select",
+      "select_option",
+      { option: "30 min", entity_id: "select.synthetic_cabin_climate" },
+    ]);
+    for (const scope of [quick, climate])
+      assert.equal(
+        await scope.locator(".climate-toggle").getAttribute("aria-busy"),
+        "true",
+      );
+    await page.evaluate(() => {
+      const c = document.querySelector("#card"),
+        s = c._hass.states["binary_sensor.synthetic_climate_on"];
+      s.state = "on";
+      s.last_updated = "running";
+      c.render();
+    });
+    assert.equal(
+      await card
+        .getByRole("button", { name: "Stop climate", exact: true })
+        .count(),
+      2,
+    );
+    await quick
+      .getByRole("button", { name: "Stop climate", exact: true })
+      .click();
+    assert.deepEqual(await page.evaluate(() => window.hvacCalls.at(-1)), [
+      "select",
+      "select_option",
+      { option: "Off", entity_id: "select.synthetic_cabin_climate" },
+    ]);
+    await page.evaluate(() => {
+      const c = document.querySelector("#card"),
+        s = c._hass.states["binary_sensor.synthetic_climate_on"];
+      s.state = "off";
+      s.last_updated = "stopped";
+      c.render();
+    });
+    for (const scope of [quick, climate])
+      assert.equal(
+        await scope
+          .locator("[data-climate-start] option")
+          .nth(1)
+          .getAttribute("value"),
+        "30 min",
+      );
+    for (const side of ["driver", "passenger", "rear_left", "rear_right"]) {
+      const key = "SEAT_HEAT_" + side.toUpperCase();
+      const panelSelect = climate.locator(`[data-seat-select="${key}"]`),
+        quickSelect = quick.locator(`[data-seat-select="${key}"]`);
+      const before = await page.evaluate(() => window.hvacCalls.length);
+      await page.evaluate(() => {
+        const c = document.querySelector("#card");
+        c.render();
+        c.render();
+      });
+      // Selecting Low directly must submit exactly one command, with no High/Medium cycle.
+      await panelSelect.selectOption("Low");
+      assert.equal(
+        await page.evaluate(() => window.hvacCalls.length),
+        before + 1,
+      );
+      assert.deepEqual(await page.evaluate(() => window.hvacCalls.at(-1)), [
+        "select",
+        "select_option",
+        { option: "Low", entity_id: "select.synthetic_seat_heat_" + side },
+      ]);
+      assert.equal(await panelSelect.isDisabled(), true);
+      assert.equal(await quickSelect.isDisabled(), true);
+      await page.evaluate((side) => {
+        const c = document.querySelector("#card"),
+          s = c._hass.states["select.synthetic_seat_heat_" + side];
+        s.state = "Low";
+        s.last_updated = "optimistic";
+        s.attributes.command_pending = true;
+        c.render();
+      }, side);
+      assert.equal(await quickSelect.isDisabled(), true);
+      await page.evaluate((side) => {
+        const c = document.querySelector("#card"),
+          s = c._hass.states["select.synthetic_seat_heat_" + side];
+        s.attributes.reported_state = "Low";
+        s.last_updated = "confirmed";
+        s.attributes.command_pending = false;
+        c.render();
+      }, side);
+      for (const select of [panelSelect, quickSelect]) {
+        assert.equal(await select.inputValue(), "Low");
+        assert.equal(await select.isDisabled(), false);
+        assert.equal(
+          await select
+            .locator("xpath=ancestor::label")
+            .locator(".heat-wave.is-lit")
+            .count(),
+          1,
+        );
+      }
+    }
+
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

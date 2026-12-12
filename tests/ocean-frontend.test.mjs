@@ -345,13 +345,10 @@ test("quick controls use reported state to choose one action per function", () =
   assert.doesNotMatch(html, /data-key="cabin_climate_option:15 min"/);
   assert.match(html, /data-key="doors_unlock"/);
   assert.doesNotMatch(html, /data-key="doors_lock"/);
-  assert.match(html, /data-key="seat_heat_option:seat_heat_driver:High"/);
-  assert.doesNotMatch(html, /data-key="seat_heat_option:seat_heat_driver:Off"/);
-  assert.match(html, /data-key="seat_heat_option:seat_heat_passenger:Medium"/);
-  assert.doesNotMatch(
-    html,
-    /data-key="seat_heat_option:seat_heat_passenger:Off"/,
-  );
+  assert.match(html, /data-seat-select="SEAT_HEAT_DRIVER"/);
+  assert.match(html, /data-seat-select="SEAT_HEAT_PASSENGER"/);
+  assert.match(html, /value="Low"/);
+  assert.doesNotMatch(html, /data-key="seat_heat_option:/);
   assert.equal((html.match(/data-steer=/g) || []).length, 1);
   assert.match(html, /data-steer="off"/);
   assert.equal((html.match(/heat-wave is-lit/g) || []).length, 3);
@@ -379,9 +376,9 @@ test("unknown quick-control state does not guess lock or climate status", () => 
   );
   assert.match(html, /data-key="doors_unlock"/);
   assert.match(html, /data-key="doors_lock"/);
-  assert.match(html, /data-key="cabin_climate_option:Off"/);
-  assert.match(html, /data-key="cabin_climate_option:15 min"/);
-  assert.match(html, /State unknown/);
+  assert.match(html, /value="Off">Stop climate/);
+  assert.match(html, /value="15 min"/);
+  assert.match(html, /Unknown/);
   assert.doesNotMatch(html, /heat-wave is-lit/);
   c.lockPending = { expected: 1 };
   const pending = OceanControlCentre.prototype.quickControls.call(

@@ -1043,6 +1043,11 @@ class OceanControlCentre extends HTMLElement {
       if (simulated) {
         states[simulated[0]] = [simulated[1], simulated[2]];
         this.cfg.demo_states = states;
+        if (
+          key.startsWith(climateOptionPrefix) &&
+          key !== climateOptionPrefix + "Off"
+        )
+          this.rememberClimateDuration?.(key.slice(climateOptionPrefix.length));
       }
       this.notice = "Demo: " + label + " simulated. No vehicle command sent.";
       this.render();
@@ -1400,19 +1405,47 @@ class OceanControlCentre extends HTMLElement {
     const options = entity.attributes?.options || [],
       value = this.state("FAN_SPEED")?.state;
     const pending = this.comfortPending?.has("FAN_SPEED");
-    return `<label class="fan-control ${pending ? "is-pending" : ""}">${controlIcon("fan")}<span>Fan speed</span><span class="fan-select"><select data-hvac-fan data-control="fan-speed" aria-label="Fan speed" ${missing(entity) || !options.length || pending || this.busy ? "disabled" : ""}>
+    return `<label class="fan-control icon-picker ${options.includes(value) && Number(value) > 0 ? "is-active" : ""} ${pending ? "is-pending" : ""}" ${pending ? 'aria-busy="true"' : ""}>
+      <select data-hvac-fan data-control="fan-speed" aria-label="Fan speed" ${missing(entity) || !options.length || pending || this.busy ? "disabled" : ""}>
       ${!options.includes(value) ? '<option value="" selected disabled>Unknown</option>' : ""}
-      ${options.map((option) => `<option ${option === value ? "selected" : ""} value="${esc(option)}">${esc(option)}</option>`).join("")}</select><span class="fan-select-value" aria-hidden="true">${esc(options.includes(value) ? value : "—")}</span></span>${pending ? '<small role="status">Setting fan…</small>' : ""}</label>`;
+      ${options.map((option) => `<option ${option === value ? "selected" : ""} value="${esc(option)}">${esc(option)}</option>`).join("")}</select>
+      <span class="picker-icon">${controlIcon("fan")}<strong class="fan-speed-badge" aria-hidden="true">${esc(options.includes(value) ? value : "—")}</strong></span><span>Fan speed</span>${pending ? '<span class="sr-only" role="status">Setting fan…</span>' : ""}</label>`;
+  }
+  seatControl(stateKey, label, scope = "quick") {
+    const entityKey = stateKey.toLowerCase();
+    if (
+      !this.cfg.remote_controls ||
+      (!this.cfg.demo && !this.id("select", entityKey))
+    )
+      return "";
+    const options = this.cfg.demo
+      ? ["Off", "Low", "Medium", "High"]
+      : this._hass?.states[this.id("select", entityKey)]?.attributes?.options ||
+        [];
+    const value = this.value(stateKey),
+      level = { Off: 0, Low: 1, Medium: 2, High: 3 }[value];
+    const pending = this.comfortPending?.get(stateKey);
+    const disabled =
+      this.busy ||
+      pending ||
+      !options.length ||
+      !this.controlAvailable("select", entityKey);
+    const side = entityKey.slice("seat_heat_".length).replaceAll("_", "-");
+    return `<label class="seat-selector ${scope === "panel" ? "visual-readout seat-readout" : "quick-action"} ${level > 0 ? "is-active" : ""} ${pending ? "is-pending" : ""}" data-seat-control="${esc(stateKey)}" ${pending ? 'aria-busy="true"' : ""}>
+      <select data-seat-select="${esc(stateKey)}" data-control="${scope === "panel" ? "panel-" : ""}${side}-seat" aria-label="${esc(label)} heat" ${disabled ? "disabled" : ""}>
+      ${!options.includes(value) ? '<option value="" selected disabled>Unknown</option>' : ""}
+      ${options.map((option) => `<option value="${esc(option)}" ${option === value ? "selected" : ""}>${esc(option)}</option>`).join("")}</select>
+      ${controlIcon("seat", level)}<span class="seat-label">${esc(label)}</span>${pending ? '<span class="sr-only" role="status">Setting seat heat…</span>' : ""}</label>`;
   }
   climate() {
     const seat = (key, label, setpoint) => {
       const value = this.value(key),
         level = { Off: 0, Low: 1, Medium: 2, High: 3 }[value];
-      return `<div class="seat ${level > 0 ? "heated" : ""}" data-seat="${key}">${this.visualReadout(key, label, "seat", "seat-readout")}${setpoint === "DRIVER_TEMP" ? this.driverTemperature() : setpoint ? this.visualReadout(setpoint, label + " setpoint", "temperature", "zone-setpoint") : ""}</div>`;
+      return `<div class="seat ${level > 0 ? "heated" : ""}" data-seat="${key}">${this.seatControl(key, label, "panel") || this.visualReadout(key, label, "seat", "seat-readout")}${setpoint === "DRIVER_TEMP" ? this.driverTemperature() : setpoint ? this.visualReadout(setpoint, label + " setpoint", "temperature", "zone-setpoint") : ""}</div>`;
     };
     const driver = seat("SEAT_HEAT_DRIVER", "Driver", "DRIVER_TEMP"),
       passenger = seat("SEAT_HEAT_PASSENGER", "Passenger", "PASS_TEMP");
-    return `<div class="climate-visual"><div class="climate-temperatures">${this.visualReadout("OUTDOOR_TEMP", "Outside temperature", "outside")}${this.visualReadout("CLIMATE_ON", "Climate", "power")}</div><div class="cabin" aria-label="${this.cfg.steering === "lhd" ? "Left" : "Right"}-hand drive cabin"><div class="windscreen-readout">${this.hvacReadout("FRONT_DEFROST", "Max defrost", "frontDefrost")}</div><div class="steering-position ${this.cfg.steering}">${this.visualReadout("STEERING_WHEEL_HEAT", "Steering heat", "steering")}</div><div class="cabin-front">${this.cfg.steering === "lhd" ? driver + passenger : passenger + driver}</div><div class="cabin-airflow">${this.fanControl()}<div class="cabin-temperature">${this.visualReadout("CABIN_TEMP", "Cabin temperature", "temperature")}</div>${this.hvacReadout("RECIRCULATION", "Recirculation", "recirculation")}<div class="climate-systems">${this.hvacReadout("AC_STATE", "A/C", "snowflake")}${this.hvacReadout("AC_AUTO", "Automatic", "auto")}${this.hvacReadout("SYNC_ON", "Sync", "sync")}</div></div><div class="cabin-rear">${seat("SEAT_HEAT_REAR_LEFT", "Rear left")}${seat("SEAT_HEAT_REAR_RIGHT", "Rear right")}</div><div class="rear-window-readout">${this.visualReadout("REAR_DEFROST", "Rear defrost", "rearDefrost")}</div></div>${!missing(this.state("AMBIENT_TEMP")) ? this.visualReadout("AMBIENT_TEMP", "Ambient", "temperature") : ""}</div>`;
+    return `<div class="climate-visual"><div class="climate-temperatures">${this.visualReadout("OUTDOOR_TEMP", "Outside temperature", "outside")}${this.climateCommandControls("panel")}</div><div class="cabin" aria-label="${this.cfg.steering === "lhd" ? "Left" : "Right"}-hand drive cabin"><div class="windscreen-readout">${this.hvacReadout("FRONT_DEFROST", "Max defrost", "frontDefrost")}</div><div class="steering-position ${this.cfg.steering}">${this.visualReadout("STEERING_WHEEL_HEAT", "Steering heat", "steering")}</div><div class="cabin-front">${this.cfg.steering === "lhd" ? driver + passenger : passenger + driver}</div><div class="cabin-airflow">${this.fanControl()}<div class="cabin-temperature">${this.visualReadout("CABIN_TEMP", "Cabin temperature", "temperature")}</div>${this.hvacReadout("RECIRCULATION", "Recirculation", "recirculation")}<div class="climate-systems">${this.hvacReadout("AC_STATE", "A/C", "snowflake")}${this.hvacReadout("AC_AUTO", "Automatic", "auto")}${this.hvacReadout("SYNC_ON", "Sync", "sync")}</div></div><div class="cabin-rear">${seat("SEAT_HEAT_REAR_LEFT", "Rear left")}${seat("SEAT_HEAT_REAR_RIGHT", "Rear right")}</div><div class="rear-window-readout">${this.visualReadout("REAR_DEFROST", "Rear defrost", "rearDefrost")}</div></div>${!missing(this.state("AMBIENT_TEMP")) ? this.visualReadout("AMBIENT_TEMP", "Ambient", "temperature") : ""}</div>`;
   }
   orderStorageKey() {
     return (
@@ -1731,6 +1764,45 @@ class OceanControlCentre extends HTMLElement {
       localStorage.setItem(key, duration);
     } catch {}
   }
+  climateCommandControls(scope = "quick") {
+    if (
+      !this.cfg.remote_controls ||
+      (!this.cfg.demo && !this.id("select", "cabin_climate"))
+    )
+      return scope === "panel"
+        ? this.visualReadout("CLIMATE_ON", "Climate", "power")
+        : "";
+    const options = this.cfg.demo
+      ? ["5 min", "15 min", "30 min", "60 min", "90 min", "120 min"]
+      : (
+          this._hass?.states[this.id("select", "cabin_climate")]?.attributes
+            ?.options || []
+        ).filter((option) => !["Off", "On"].includes(option));
+    const duration = this.climateDuration(options),
+      climate = flagValue(this.state("CLIMATE_ON"));
+    const ordered = duration
+      ? [duration, ...options.filter((option) => option !== duration)]
+      : options;
+    const pending = this.comfortPending?.get("CLIMATE_ON");
+    const disabled =
+      this.busy || pending || !this.controlAvailable("select", "cabin_climate");
+    const control = scope === "quick" ? "climate" : "climate-panel";
+    const css = `${scope === "panel" ? "visual-readout" : "quick-action"} climate-toggle ${climate === 1 ? "is-active" : ""} ${pending ? "is-pending" : ""}`;
+    const content = `${controlIcon("power")}<span class="${scope === "panel" ? "readout-copy" : "action-label"}"><span>Climate</span><strong>${esc(pending?.label || (climate === null ? "Unknown" : climate ? "On" : "Off"))}</strong></span>`;
+    const tag = climate === 1 ? "button" : "label";
+    const action =
+      climate === 1
+        ? `data-key="${climateOptionPrefix}Off" data-control="${control}" data-label="Stop climate" aria-label="${esc(pending?.label || "Stop climate")}" ${disabled ? "disabled" : ""}`
+        : "";
+    const picker =
+      climate === 1
+        ? ""
+        : `<select data-climate-start data-control="${control}" id="${scope}-climate-start" aria-label="Start climate" ${disabled || !ordered.length ? "disabled" : ""}><option value="" selected disabled>Choose climate duration</option>${climate === null ? '<option value="Off">Stop climate</option>' : ""}${ordered.map((option) => `<option value="${esc(option)}">${esc(option + (option === duration ? " (last used)" : ""))}</option>`).join("")}</select>`;
+    const html = `<${tag} class="${css}" ${action} ${pending ? 'aria-busy="true"' : ""}>${picker}${content}</${tag}>`;
+    return scope === "quick"
+      ? `<div class="climate-command">${html}</div>`
+      : html;
+  }
   quickControls() {
     if (!this.cfg.remote_controls) return "";
     const button = (
@@ -1781,8 +1853,7 @@ class OceanControlCentre extends HTMLElement {
         : label;
       return `<button class="quick-action ${active ? "is-active" : ""} ${lockTone} ${pending ? "is-pending" : ""}" ${pending ? 'aria-busy="true"' : ""} ${domain === "switch" ? 'data-steer="' + extra + '"' : 'data-key="' + esc(key) + '"'} data-control="${key.startsWith("cabin_") ? "climate" : key.startsWith("doors_") ? "locks" : key}" data-label="${esc(label)}" aria-label="${esc(shownLabel)}" ${this.busy || pending || !this.controlAvailable(target.domain, target.key) ? "disabled" : ""}>${controlIcon(iconKey)}<span class="action-label">${key === "steering_wheel_heat" ? "Steering wheel" : esc(shownLabel)}</span>${key === "steering_wheel_heat" ? `<span class="seat-status"><strong>${pending?.label || (flagValue(this.state("STEERING_WHEEL_HEAT")) === null ? "Unknown" : active ? "On" : "Off")}</strong></span>` : ""}</button>`;
     };
-    const climate = flagValue(this.state("CLIMATE_ON")),
-      lock = flagValue(this.state("LOCK_STATUS"));
+    const lock = flagValue(this.state("LOCK_STATUS"));
     const pair = (state, onKey, offKey, onLabel, offLabel) => {
       if (state === null) {
         if (onKey === "doors_lock" && this.lockPending)
@@ -1795,27 +1866,8 @@ class OceanControlCentre extends HTMLElement {
         ? button(offKey, offLabel, true)
         : button(onKey, onLabel);
     };
-    const climateDurations = this.cfg.demo
-      ? ["5 min", "15 min", "30 min", "60 min", "90 min", "120 min"]
-      : (
-          this._hass?.states[this.id("select", "cabin_climate")]?.attributes
-            ?.options || []
-        ).filter((option) => !["Off", "On"].includes(option));
-    const duration = this.climateDuration(climateDurations);
-    const durationSelect = `<label class="climate-duration">Climate Duration<select id="climate-duration" aria-label="Climate Duration" ${this.busy || !duration ? "disabled" : ""}>${climateDurations.map((option) => `<option value="${esc(option)}" ${option === duration ? "selected" : ""}>${esc(option)}</option>`).join("")}</select></label>`;
-    const climateControls = `<div class="climate-command">${durationSelect}${
-      climate === 1
-        ? button(climateOptionPrefix + "Off", "Stop climate", true)
-        : (duration
-            ? button(
-                climateOptionPrefix + duration,
-                "Start climate · " + duration,
-              )
-            : "") +
-          (climate === null
-            ? button(climateOptionPrefix + "Off", "Stop climate")
-            : "")
-    }</div>`;
+    const climateControls =
+      OceanControlCentre.prototype.climateCommandControls.call(this, "quick");
     const primary =
       pair(
         lock === null ? null : 1 - lock,
@@ -1833,24 +1885,13 @@ class OceanControlCentre extends HTMLElement {
             : "Activate " + bootName(this).toLowerCase(),
         flagValue(this.state("TRUNK_OPEN")) === 1,
       );
-    const seat = (side, label, stateKey) => {
-      const entityKey = "seat_heat_" + side;
-      const value = this.value(stateKey),
-        level = { Off: 0, Low: 1, Medium: 2, High: 3 }[value];
-      const options = this.cfg.demo
-        ? ["Off", "Low", "Medium", "High"]
-        : this._hass?.states[this.id("select", entityKey)]?.attributes
-            ?.options || [];
-      const levels = ["Off", "High", "Medium", "Low"].filter((option) =>
-        options.includes(option),
+    const seat = (side, label, stateKey) =>
+      OceanControlCentre.prototype.seatControl.call(
+        this,
+        stateKey,
+        label,
+        "quick",
       );
-      const next = levels[(levels.indexOf(value) + 1) % levels.length];
-      if (!next || (!this.cfg.demo && !this.id("select", entityKey))) return "";
-      const pending = this.comfortPending?.get(stateKey);
-      const command = seatOptionPrefix + entityKey + ":" + next;
-      const action = next === "Off" ? "Turn off" : "Set " + next;
-      return `<button class="quick-action seat-toggle ${level > 0 ? "is-active" : ""} ${pending ? "is-pending" : ""}" ${pending ? 'aria-busy="true"' : ""} data-key="${command}" data-control="${side.replace("_", "-")}-seat" data-label="${label}: ${action}" aria-label="${label}: ${action}; reported ${esc(value)}" ${this.busy || pending || !this.controlAvailable("select", entityKey) ? "disabled" : ""}>${controlIcon(command, level)}<span class="action-label">${label}</span><span class="seat-status"><strong>${esc(pending?.label || (value === "—" ? "State unknown" : value))}</strong></span></button>`;
-    };
     const steering = flagValue(this.state("STEERING_WHEEL_HEAT"));
     const frontLeft =
       this.cfg.steering === "lhd"
@@ -2259,14 +2300,21 @@ class OceanControlCentre extends HTMLElement {
         ),
       ),
     );
-    this.listen(
-      this.shadowRoot.querySelector("#climate-duration"),
-      "change",
-      (e) => {
-        this.rememberClimateDuration(e.target.value);
-        this.render();
-      },
-    );
+    this.shadowRoot
+      .querySelectorAll("[data-climate-start]")
+      .forEach((select) => {
+        select.value = "";
+        this.listen(select, "change", (event) => {
+          const option = event.target.value;
+          select.value = "";
+          this.command(
+            "button",
+            climateOptionPrefix + option,
+            option === "Off" ? "Stop climate" : "Start climate · " + option,
+            "press",
+          );
+        });
+      });
     this.shadowRoot
       .querySelectorAll("[data-key]")
       .forEach((b) =>
@@ -2291,6 +2339,25 @@ class OceanControlCentre extends HTMLElement {
           ),
         ),
       );
+    this.shadowRoot.querySelectorAll("[data-seat-select]").forEach((select) => {
+      const state = this.state(select.dataset.seatSelect)?.state;
+      select.value = [...select.options].some(
+        (option) => option.value === state,
+      )
+        ? state
+        : "";
+      this.listen(select, "change", (event) => {
+        const key = select.dataset.seatSelect.toLowerCase(),
+          option = event.target.value;
+        select.value = this.state(select.dataset.seatSelect)?.state || "";
+        this.command(
+          "button",
+          seatOptionPrefix + key + ":" + option,
+          select.getAttribute("aria-label") + ": " + option,
+          "press",
+        );
+      });
+    });
     this.shadowRoot.querySelectorAll("[data-hvac-toggle]").forEach((button) =>
       this.listen(button, "click", () => {
         const key = button.dataset.hvacToggle,
@@ -2307,14 +2374,17 @@ class OceanControlCentre extends HTMLElement {
     this.listen(
       this.shadowRoot.querySelector("[data-hvac-fan]"),
       "change",
-      (event) =>
+      (event) => {
+        const option = event.target.value;
+        event.target.value = this.state("FAN_SPEED")?.state || "";
         this.command(
           "select",
           "climate_fan_speed",
-          "Set fan speed to " + event.target.value,
+          "Set fan speed to " + option,
           "select_option",
-          { option: event.target.value },
-        ),
+          { option },
+        );
+      },
     );
     this.shadowRoot
       .querySelectorAll("[data-temperature-step]")
