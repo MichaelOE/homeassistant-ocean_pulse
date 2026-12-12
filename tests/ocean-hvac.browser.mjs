@@ -131,6 +131,25 @@ try {
     });
     const card = page.locator("ocean-control-centre");
     const climate = card.locator("#ocean-section-climate");
+
+    assert.equal(
+      await climate
+        .locator("[data-hvac-fan]")
+        .evaluate((select) => getComputedStyle(select).fontSize),
+      "16px",
+    );
+    for (const heading of await card
+      .locator("[data-climate-start] optgroup")
+      .all()) {
+      assert.equal(
+        await heading.getAttribute("label"),
+        "Choose climate duration",
+      );
+      assert.equal(
+        await heading.evaluate((group) => getComputedStyle(group).fontSize),
+        "16px",
+      );
+    }
     const fanOffset = await climate
       .locator(".fan-speed-badge")
       .evaluate((wrapper) => {
@@ -216,6 +235,138 @@ try {
       assert.equal(await button.getAttribute("aria-pressed"), "true");
       assert.equal(await button.getAttribute("aria-busy"), null);
     }
+
+    const alignedClimateRows = await climate
+      .locator(".cabin-airflow")
+      .evaluate((airflow) => {
+        const rows = [
+          [
+            airflow.querySelector(".fan-control"),
+            airflow.querySelector(".cabin-temperature .visual-readout"),
+            airflow.querySelector('[data-hvac-toggle="RECIRCULATION"]'),
+          ],
+          [...airflow.querySelectorAll(".climate-systems>.visual-readout")],
+        ];
+        return rows.map((row) =>
+          row.map((tile) =>
+            Object.fromEntries(
+              [
+                ["icon", tile.querySelector(".action-icon")],
+                [
+                  "description",
+                  tile.querySelector(".fan-description,.readout-copy>span"),
+                ],
+                [
+                  "state",
+                  tile.querySelector(".fan-speed-badge,.readout-copy>strong"),
+                ],
+              ].map(([key, node]) => {
+                const r = node.getBoundingClientRect();
+                return [key, (r.top + r.bottom) / 2];
+              }),
+            ),
+          ),
+        );
+      });
+    for (const row of alignedClimateRows)
+      for (const part of ["icon", "description", "state"])
+        assert.ok(
+          Math.max(...row.map((tile) => tile[part])) -
+            Math.min(...row.map((tile) => tile[part])) <
+            1,
+          `${part} rows are not aligned: ${JSON.stringify(row)}`,
+        );
+    const temperatureLayout = async () =>
+      climate.evaluate((panel) =>
+        Object.fromEntries(
+          [
+            ".cabin-airflow",
+            ".cabin-rear",
+            '[aria-label="Driver temperature"]',
+            '[aria-label="Passenger temperature"]',
+          ].map((selector) => {
+            const box = panel.querySelector(selector).getBoundingClientRect();
+            return [
+              selector,
+              {
+                x: box.x,
+                y: box.y + scrollY,
+                width: box.width,
+                height: box.height,
+              },
+            ];
+          }),
+        ),
+      );
+    const beforeTemperatureEdit = await temperatureLayout();
+    const stableTemperatureLayout = async () => {
+      const current = await temperatureLayout();
+      for (const key of Object.keys(current))
+        for (const dimension of ["x", "y", "width", "height"])
+          assert.ok(
+            Math.abs(
+              current[key][dimension] - beforeTemperatureEdit[key][dimension],
+            ) < 0.5,
+            `Temperature edit moved ${key} ${dimension}`,
+          );
+    };
+    assert.equal(
+      await climate
+        .locator('[aria-label="Increase passenger temperature"]')
+        .isHidden(),
+      true,
+    );
+    assert.equal(
+      await climate
+        .locator('[aria-label="Decrease passenger temperature"]')
+        .isHidden(),
+      true,
+    );
+    const adjustSizes = await climate
+      .locator(".temperature-adjust")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => ({
+          width: node.getBoundingClientRect().width,
+          height: node.getBoundingClientRect().height,
+        })),
+      );
+    assert.equal(adjustSizes[0].height, adjustSizes[1].height);
+    await climate
+      .getByRole("button", { name: "Increase driver temperature", exact: true })
+      .click();
+    assert.equal(await climate.locator("[data-temperature-apply]").count(), 1);
+
+    const setCentre = await climate
+      .locator(".cabin-front")
+      .evaluate((front) => {
+        const rows = [...front.querySelectorAll(".temperature-adjust")]
+          .map((row) => row.getBoundingClientRect())
+          .sort((a, b) => a.left - b.left);
+        const button = front
+          .querySelector("[data-temperature-apply]")
+          .getBoundingClientRect();
+        return {
+          offset: Math.abs(
+            (button.left + button.right - rows[0].right - rows[1].left) / 2,
+          ),
+          overlap: button.left < rows[0].right || button.right > rows[1].left,
+        };
+      });
+    assert.ok(
+      setCentre.offset < 1 && !setCentre.overlap,
+      JSON.stringify(setCentre),
+    );
+    await stableTemperatureLayout();
+    await climate
+      .getByRole("button", { name: "Decrease driver temperature", exact: true })
+      .click();
+    assert.equal(
+      await climate.locator("[data-temperature-apply]").count(),
+      0,
+      "Returning to reported temperature removes Set",
+    );
+    assert.equal(await page.evaluate(() => window.hvacCalls.length), 5);
+    await stableTemperatureLayout();
     await climate
       .getByRole("button", { name: "Increase driver temperature", exact: true })
       .click({ clickCount: 1 });
@@ -227,6 +378,7 @@ try {
       5,
       "Adjusting does not send commands",
     );
+    await stableTemperatureLayout();
     await page.evaluate(() => document.querySelector("#card").render());
     await climate
       .getByRole("button", { name: "Set 22 °C", exact: true })
@@ -237,8 +389,9 @@ try {
       "set_value",
       { value: 22, entity_id: "number.synthetic_driver_temp_setpoint" },
     ]);
+    await stableTemperatureLayout();
     assert.match(
-      await climate.locator(".temperature-control").innerText(),
+      await climate.locator('[aria-label="Driver temperature"]').innerText(),
       /Setting temperature/,
     );
     await page.evaluate(() => {

@@ -1225,3 +1225,64 @@ test("older climate sensors keep their readouts without invented controls", () =
     /data-hvac-toggle/,
   );
 });
+
+test("temperature draft clears on matching reported value and passenger layout stays read-only without an entity", () => {
+  const c = hvacCard();
+  c.temperatureDrafts = { driver: 69.80000000001 };
+  assert.equal(c.temperatureChanges().length, 0);
+  assert.equal(c.temperatureDrafts.driver, undefined);
+  c.temperatureDrafts.driver = 70.7;
+  assert.match(c.temperatureApplyControl(), /Set 70.7/);
+  c._hass.states["number.temp_renamed"].attributes.reported_state = 21.5;
+  assert.equal(c.temperatureChanges().length, 0);
+  assert.doesNotMatch(c.temperatureApplyControl(), /data-temperature-apply/);
+  const passenger = c.temperatureControl("passenger");
+  assert.match(passenger, /Increase passenger temperature[^>]*disabled/);
+  assert.match(passenger, /Decrease passenger temperature[^>]*disabled/);
+});
+
+test("shared Set submits only writable changed zones and preserves edits if approval is cancelled", async () => {
+  const c = hvacCard(),
+    calls = [];
+  c.rows.push(row("number.passenger_temp", "passenger_temp_setpoint"));
+  c._hass.states["number.passenger_temp"] = {
+    entity_id: "number.passenger_temp",
+    state: "20",
+    last_updated: "before",
+    attributes: {
+      min: 18,
+      max: 32,
+      step: 0.5,
+      unit_of_measurement: "°C",
+      reported_state: 20,
+      command_pending: false,
+    },
+  };
+  c.temperatureDrafts = { driver: 70.7, passenger: 20.5 };
+  c._hass.callService = async (...args) => calls.push(args);
+  c.requestCommandApproval = async () => false;
+  await c.applyTemperatureChanges();
+  assert.equal(calls.length, 0);
+  assert.equal(c.temperatureDrafts.driver, 70.7);
+  assert.equal(c.temperatureDrafts.passenger, 20.5);
+  c.requestCommandApproval = async () => true;
+  await c.applyTemperatureChanges();
+  assert.equal(
+    JSON.stringify(calls),
+    JSON.stringify([
+      [
+        "number",
+        "set_value",
+        { value: 70.7, entity_id: "number.temp_renamed" },
+      ],
+      [
+        "number",
+        "set_value",
+        { value: 20.5, entity_id: "number.passenger_temp" },
+      ],
+    ]),
+  );
+  assert.equal(c.temperatureChanges().length, 0);
+  assert.equal(c.comfortPending.has("DRIVER_TEMP"), true);
+  assert.equal(c.comfortPending.has("PASS_TEMP"), true);
+});
