@@ -1,6 +1,9 @@
 {
   "domain": "ocean_pulse",
   "name": "Ocean Pulse",
+  "categories": [
+    "vehicles_transport.cars_evs"
+  ],
   "codeowners": [
     "@MichaelOE"
   ],

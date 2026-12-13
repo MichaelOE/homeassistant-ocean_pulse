@@ -7,7 +7,7 @@ const path = new URL(
   import.meta.url,
 );
 const source = readFileSync(path, "utf8")
-  .replace(/^import .*;\n/, "")
+  .replace(/^const \{ styles \} = await import.*;\n/, "")
   .replaceAll("import.meta.url", '"http://localhost/card.js"')
   .replace("import.meta.url", '"http://localhost/card.js"')
   .replace("import.meta.url", '"http://localhost/card.js"');
@@ -345,13 +345,10 @@ test("quick controls use reported state to choose one action per function", () =
   assert.doesNotMatch(html, /data-key="cabin_climate_option:15 min"/);
   assert.match(html, /data-key="doors_unlock"/);
   assert.doesNotMatch(html, /data-key="doors_lock"/);
-  assert.match(html, /data-key="seat_heat_option:seat_heat_driver:High"/);
-  assert.doesNotMatch(html, /data-key="seat_heat_option:seat_heat_driver:Off"/);
-  assert.match(html, /data-key="seat_heat_option:seat_heat_passenger:Medium"/);
-  assert.doesNotMatch(
-    html,
-    /data-key="seat_heat_option:seat_heat_passenger:Off"/,
-  );
+  assert.match(html, /data-seat-select="SEAT_HEAT_DRIVER"/);
+  assert.match(html, /data-seat-select="SEAT_HEAT_PASSENGER"/);
+  assert.match(html, /value="Low"/);
+  assert.doesNotMatch(html, /data-key="seat_heat_option:/);
   assert.equal((html.match(/data-steer=/g) || []).length, 1);
   assert.match(html, /data-steer="off"/);
   assert.equal((html.match(/heat-wave is-lit/g) || []).length, 3);
@@ -379,9 +376,9 @@ test("unknown quick-control state does not guess lock or climate status", () => 
   );
   assert.match(html, /data-key="doors_unlock"/);
   assert.match(html, /data-key="doors_lock"/);
-  assert.match(html, /data-key="cabin_climate_option:Off"/);
-  assert.match(html, /data-key="cabin_climate_option:15 min"/);
-  assert.match(html, /State unknown/);
+  assert.match(html, /value="Off">Stop climate/);
+  assert.match(html, /value="15 min"/);
+  assert.match(html, /Unknown/);
   assert.doesNotMatch(html, /heat-wave is-lit/);
   c.lockPending = { expected: 1 };
   const pending = OceanControlCentre.prototype.quickControls.call(
@@ -463,7 +460,12 @@ test("visual security never treats missing telemetry as locked or closed", () =>
   assert.equal((html.match(/data-symbol="unknown"/g) || []).length, 6);
 });
 test("visual climate has distinct HVAC symbols and preserves RHD cabin layout", () => {
-  const c = { cfg: { steering: "rhd" }, state: () => null, value: () => "—" };
+  const c = Object.assign(Object.create(OceanControlCentre.prototype), {
+    cfg: { steering: "rhd" },
+    state: () => null,
+    value: () => "—",
+    id: () => null,
+  });
   c.visualReadout = (...args) =>
     OceanControlCentre.prototype.visualReadout.call(c, ...args);
   const html = OceanControlCentre.prototype.climate.call(c);
@@ -481,7 +483,7 @@ test("visual climate has distinct HVAC symbols and preserves RHD cabin layout", 
     html.indexOf('data-seat="SEAT_HEAT_PASSENGER"') <
       html.indexOf('data-seat="SEAT_HEAT_DRIVER"'),
   );
-  assert.doesNotMatch(html, /♨|◉/);
+  assert.doesNotMatch(html, /♨|◉|Heat waves show|visual-caption/);
 });
 
 test("card order preserves requested order and fills missing cards once", () => {
@@ -979,4 +981,333 @@ test("a pending comfort command blocks repeats while another control can be subm
   assert.equal(calls, 2);
   assert.equal(c.comfortPending.size, 2);
   c.clearComfortRequests();
+});
+
+function hvacCard() {
+  const c = Object.assign(Object.create(OceanControlCentre.prototype), {
+    cfg: { remote_controls: true },
+    device: "a",
+    generation: 1,
+    busy: false,
+    render() {},
+    requestCommandApproval: async () => true,
+    rows: [
+      row("switch.ac_renamed", "ac"),
+      row("number.temp_renamed", "driver_temp_setpoint"),
+      row("select.fan_renamed", "climate_fan_speed"),
+    ],
+    _hass: {
+      config: { unit_system: { length: "mi" } },
+      locale: { language: "en-GB" },
+      states: {
+        "switch.ac_renamed": {
+          entity_id: "switch.ac_renamed",
+          state: "off",
+          last_updated: "before",
+          attributes: { reported_state: "off", command_pending: false },
+        },
+        "number.temp_renamed": {
+          entity_id: "number.temp_renamed",
+          state: "69.8",
+          last_updated: "before",
+          attributes: {
+            min: 64.4,
+            max: 89.6,
+            step: 0.9,
+            unit_of_measurement: "°F",
+            reported_state: 21,
+            command_pending: false,
+          },
+        },
+        "select.fan_renamed": {
+          entity_id: "select.fan_renamed",
+          state: "3",
+          last_updated: "before",
+          attributes: {
+            options: ["Off", "1", "2", "3", "4", "5", "6", "7"],
+            reported_state: "3",
+            command_pending: false,
+          },
+        },
+      },
+      callService: async () => {},
+    },
+  });
+  return c;
+}
+test("journeys convert mixed entity units once using HA distance settings and number locale", () => {
+  const c = hvacCard();
+  const readings = {
+    MILEAGE: ["10", "mi"],
+    current_trip: ["16.09344", "km"],
+    previous_trip_distance: ["10", "mi"],
+    previous_trip_avg_speed: ["16.09344", "km/h"],
+    previous_trip_max_speed: ["10", "mph"],
+    previous_trip_efficiency: ["6.437376", "km/kWh"],
+    previous_trip_energy: ["10", "kWh"],
+  };
+  c.state = (key) => ({
+    state: readings[key][0],
+    attributes: { unit_of_measurement: readings[key][1], last_known: true },
+  });
+  for (const key of ["MILEAGE", "current_trip", "previous_trip_distance"])
+    assert.equal(c.value(key), "10 mi");
+  for (const key of ["previous_trip_avg_speed", "previous_trip_max_speed"])
+    assert.equal(c.value(key), "10 mph");
+  assert.equal(c.value("previous_trip_efficiency"), "4 mi/kWh");
+  assert.equal(c.value("previous_trip_energy"), "10 kWh");
+  c._hass.config.unit_system.length = "km";
+  c._hass.locale.language = "de-DE";
+  assert.equal(c.value("previous_trip_distance"), "16,1 km");
+  assert.equal(c.value("previous_trip_max_speed"), "16,1 km/h");
+  assert.equal(c.value("previous_trip_efficiency"), "6,44 km/kWh");
+  c.state = () => ({
+    state: "unavailable",
+    attributes: { unit_of_measurement: "km" },
+  });
+  assert.equal(c.value("current_trip"), "—");
+  c.state = () => ({
+    state: "7",
+    attributes: { unit_of_measurement: "unsupported" },
+  });
+  assert.equal(c.value("current_trip"), "7 unsupported");
+});
+test("HVAC services use exact entities and retain pending state through optimistic updates", async () => {
+  const c = hvacCard(),
+    calls = [];
+  c._hass.callService = async (...args) => calls.push(args);
+  await c.command("switch", "ac", "Turn on A/C", "turn_on");
+  await c.command("select", "climate_fan_speed", "Set fan", "select_option", {
+    option: "5",
+  });
+  await c.command(
+    "number",
+    "driver_temp_setpoint",
+    "Set temperature",
+    "set_value",
+    { value: 70.7 },
+  );
+  assert.equal(
+    JSON.stringify(calls),
+    JSON.stringify([
+      ["switch", "turn_on", { entity_id: "switch.ac_renamed" }],
+      [
+        "select",
+        "select_option",
+        { option: "5", entity_id: "select.fan_renamed" },
+      ],
+      [
+        "number",
+        "set_value",
+        { value: 70.7, entity_id: "number.temp_renamed" },
+      ],
+    ]),
+  );
+  assert.equal(c.comfortPending.size, 3);
+  const temp = c._hass.states["number.temp_renamed"];
+  temp.state = "70.7";
+  temp.last_updated = "optimistic";
+  temp.attributes.command_pending = true;
+  c.syncComfortRequests();
+  assert.equal(c.comfortPending.size, 3);
+  assert.equal(c.value("DRIVER_TEMP"), "69.8 °F");
+  temp.attributes.reported_state = 21.5;
+  temp.attributes.command_pending = false;
+  temp.last_updated = "confirmed";
+  c.syncComfortRequests();
+  assert.equal(c.comfortPending.has("DRIVER_TEMP"), false);
+  assert.equal(c.comfortPending.has("AC_STATE"), true);
+  assert.equal(c.value("DRIVER_TEMP"), "70.7 °F");
+  c._hass.states["switch.ac_renamed"].state = "unavailable";
+  assert.equal(c.value("AC_STATE"), "—");
+});
+test("HVAC validates current bounds, step, options, cancellation and changed limits before sending", async () => {
+  const c = hvacCard();
+  let calls = 0;
+  c._hass.callService = async () => calls++;
+  for (const value of [NaN, Infinity, 100, 60, 70.8, "70.7"])
+    await c.command(
+      "number",
+      "driver_temp_setpoint",
+      "Set temperature",
+      "set_value",
+      { value },
+    );
+  await c.command("select", "climate_fan_speed", "Set fan", "select_option", {
+    option: "8",
+  });
+  assert.equal(calls, 0);
+  c.requestCommandApproval = async () => false;
+  await c.command(
+    "number",
+    "driver_temp_setpoint",
+    "Set temperature",
+    "set_value",
+    { value: 70.7 },
+  );
+  assert.equal(calls, 0);
+  c.requestCommandApproval = async () => {
+    c._hass.states["number.temp_renamed"].attributes.max = 69.8;
+    return true;
+  };
+  await c.command(
+    "number",
+    "driver_temp_setpoint",
+    "Set temperature",
+    "set_value",
+    { value: 70.7 },
+  );
+  assert.equal(calls, 0);
+  c.requestCommandApproval = async () => {
+    c._hass.states["select.fan_renamed"].attributes.options = ["Off"];
+    return true;
+  };
+  await c.command("select", "climate_fan_speed", "Set fan", "select_option", {
+    option: "5",
+  });
+  assert.equal(calls, 0);
+});
+test("HVAC failed commands clear feedback; demo simulates without services and old versions keep readouts", async () => {
+  const c = hvacCard();
+  c._hass.callService = async () => {
+    throw Error("synthetic");
+  };
+  await c.command("switch", "ac", "Turn on A/C", "turn_on");
+  assert.equal(c.comfortPending.size, 0);
+  assert.match(c.notice, /failed/);
+  c.cfg.demo = true;
+  c.cfg.demo_command_delay = 0;
+  await c.command("switch", "ac", "Turn on A/C", "turn_on");
+  assert.equal(c.value("AC_STATE"), "On");
+  await c.command("select", "climate_fan_speed", "Set fan", "select_option", {
+    option: "7",
+  });
+  assert.equal(c.value("FAN_SPEED"), "7");
+  await c.command(
+    "number",
+    "driver_temp_setpoint",
+    "Set temperature",
+    "set_value",
+    { value: 22.5 },
+  );
+  assert.equal(c.value("DRIVER_TEMP"), "22.5 °C");
+  c.cfg = { demo: false, remote_controls: true };
+  c.rows = [row("sensor.old_ac", "AC_STATE")];
+  c._hass.states = {
+    "sensor.old_ac": {
+      entity_id: "sensor.old_ac",
+      state: "on",
+      attributes: {},
+    },
+  };
+  assert.equal(c.value("AC_STATE"), "On");
+  assert.doesNotMatch(
+    c.hvacReadout("AC_STATE", "A/C", "snowflake"),
+    /data-hvac-toggle/,
+  );
+});
+
+test("older climate sensors keep their readouts without invented controls", () => {
+  const c = hvacCard();
+  c.rows = [row("sensor.legacy_recirc", "RECIRCULATION")];
+  c._hass.states = {
+    "sensor.legacy_recirc": {
+      entity_id: "sensor.legacy_recirc",
+      state: "inner",
+      attributes: {},
+    },
+  };
+  assert.equal(c.value("RECIRCULATION"), "On");
+  c._hass.states["sensor.legacy_recirc"].state = "Auto";
+  assert.equal(c.value("RECIRCULATION"), "Auto");
+  assert.doesNotMatch(
+    c.hvacReadout("RECIRCULATION", "Recirculation", "recirculation"),
+    /data-hvac-toggle/,
+  );
+});
+
+test("temperature draft clears on matching reported value and passenger layout stays read-only without an entity", () => {
+  const c = hvacCard();
+  c.temperatureDrafts = { driver: 69.80000000001 };
+  assert.equal(c.temperatureChanges().length, 0);
+  assert.equal(c.temperatureDrafts.driver, undefined);
+  c.temperatureDrafts.driver = 70.7;
+  assert.match(c.temperatureApplyControl(), /Set 70.7/);
+  c._hass.states["number.temp_renamed"].attributes.reported_state = 21.5;
+  assert.equal(c.temperatureChanges().length, 0);
+  assert.doesNotMatch(c.temperatureApplyControl(), /data-temperature-apply/);
+  const passenger = c.temperatureControl("passenger");
+  assert.match(passenger, /Increase passenger temperature[^>]*disabled/);
+  assert.match(passenger, /Decrease passenger temperature[^>]*disabled/);
+});
+
+test("shared Set submits only writable changed zones and preserves edits if approval is cancelled", async () => {
+  const c = hvacCard(),
+    calls = [];
+  c.rows.push(row("number.passenger_temp", "passenger_temp_setpoint"));
+  c._hass.states["number.passenger_temp"] = {
+    entity_id: "number.passenger_temp",
+    state: "20",
+    last_updated: "before",
+    attributes: {
+      min: 18,
+      max: 32,
+      step: 0.5,
+      unit_of_measurement: "°C",
+      reported_state: 20,
+      command_pending: false,
+    },
+  };
+  c.temperatureDrafts = { driver: 70.7, passenger: 20.5 };
+  c._hass.callService = async (...args) => calls.push(args);
+  c.requestCommandApproval = async () => false;
+  await c.applyTemperatureChanges();
+  assert.equal(calls.length, 0);
+  assert.equal(c.temperatureDrafts.driver, 70.7);
+  assert.equal(c.temperatureDrafts.passenger, 20.5);
+  c.requestCommandApproval = async () => true;
+  await c.applyTemperatureChanges();
+  assert.equal(
+    JSON.stringify(calls),
+    JSON.stringify([
+      [
+        "number",
+        "set_value",
+        { value: 70.7, entity_id: "number.temp_renamed" },
+      ],
+      [
+        "number",
+        "set_value",
+        { value: 20.5, entity_id: "number.passenger_temp" },
+      ],
+    ]),
+  );
+  assert.equal(c.temperatureChanges().length, 0);
+  assert.equal(c.comfortPending.has("DRIVER_TEMP"), true);
+  assert.equal(c.comfortPending.has("PASS_TEMP"), true);
+});
+
+test("UK road units use miles alongside metric climate, with explicit distance overrides", () => {
+  const c = hvacCard();
+  c._hass.config = {country: "GB", unit_system: {length: "km", temperature: "°C"}};
+  c.state = (key) => ({state: key === "CABIN_TEMP" ? "20" : "16.09344", attributes: {unit_of_measurement: key === "CABIN_TEMP" ? "°C" : key.includes("speed") ? "km/h" : key.includes("efficiency") ? "km/kWh" : "km"}});
+  for (const key of ["RANGE", "MILEAGE", "current_trip", "previous_trip_distance"]) assert.equal(c.value(key), "10 mi");
+  assert.equal(c.value("previous_trip_avg_speed"), "10 mph");
+  assert.equal(c.value("previous_trip_efficiency"), "10 mi/kWh");
+  assert.equal(c.value("CABIN_TEMP"), "20 °C");
+  c.cfg.distance_unit = "km";
+  assert.equal(c.value("current_trip"), "16.1 km");
+  c.cfg.distance_unit = "auto";
+  c._hass.config.country = "DE";
+  assert.equal(c.value("current_trip"), "16.1 km");
+  c.cfg.distance_unit = "mi";
+  assert.equal(c.value("current_trip"), "10 mi");
+  c.cfg.distance_unit = "auto";
+  c._hass.config.country = "US";
+  c._hass.config.unit_system.length = "mi";
+  assert.equal(c.value("current_trip"), "10 mi");
+  c._hass.config.country = null;
+  c._hass.config.unit_system.length = "km";
+  c._hass.locale.language = "en-GB";
+  assert.equal(c.value("current_trip"), "16.1 km", "Language alone must not change road units");
 });

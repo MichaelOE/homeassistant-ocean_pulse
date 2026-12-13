@@ -10,7 +10,7 @@ Ship `custom_components/ocean_pulse`, its bundled `frontend/`, UI setup modules,
 2. Ensure workflow jobs can use `GITHUB_TOKEN` with `contents: write` for creating tags/releases. The workflow defaults to read access and grants write access only to its release job. No personal access token, cloud account, car credential or pairing secret is required.
 3. Keep `main` as the publication branch, or update both main-branch conditions in the workflow if the destination uses a different default branch. The workflow publishes in the repository running it; no repository owner or release version is hard-coded.
 4. Configure branch protection/rulesets for the validation jobs as desired. Fork PR workflows may require the maintainer's approval to run. PRs validate but cannot publish; only pushes to main or an explicit main-branch manual publication can publish.
-5. Review the manifest version before merging release changes. Change the manifest and matching release notes to the intended beta or stable version. A successful push of a previously unpublished manifest version to main publishes it automatically.
+5. Automatic publication runs only in the upstream/non-fork repository. Fork pushes validate without publishing; use an explicit manual publication when a fork release is intended. Review the manifest version before merging release changes. Change the manifest and matching release notes to the intended beta or stable version. A successful push of a previously unpublished manifest version to main publishes it automatically.
 
 References: [GITHUB_TOKEN permissions](https://docs.github.com/en/actions/tutorials/authenticate-with-github_token), [workflow triggers](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
 
@@ -40,3 +40,5 @@ Actions has no need to commit assets or push another branch. The pipeline does n
 ## Model updates
 
 Review docs/model-release-review.md before a model change. Update the pinned revision/checksum, asset notice, model cache version and renderer bindings together; rebuild and verify both archives. Record the adopted release in .github/model-release-reviews.json and regenerate the review page. The separate Track model releases workflow updates only that page, using a job-scoped contents: write token. It never changes runtime assets or publishes integration releases. Branch protection may require the maintainer to permit these documentation commits or run the script locally.
+
+This fork schedules only the 3D model release check. Full integration validation runs on pushes, pull requests and manual dispatch, with no daily schedule.
