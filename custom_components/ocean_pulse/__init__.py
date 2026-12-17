@@ -186,8 +186,19 @@ class OceanPulseCoordinator(DataUpdateCoordinator):
                 raw = await self.api.get_status(self.vin)
                 data = dict(raw.get("status", {}))
                 location = data.pop("LOCATION", {})
-                data["lat"] = location.get("lat")
-                data["lon"] = location.get("lon")
+                lat, lon = location.get("lat"), location.get("lon")
+                # The API sometimes sends out-of-range coordinates (e.g. 4204.97, 4114.97); keep the last good position instead
+                if (
+                    lat is None
+                    or lon is None
+                    or not (-90 <= lat <= 90 and -180 <= lon <= 180)
+                ):
+                    lat, lon = (
+                        (self.data or {}).get("lat"),
+                        (self.data or {}).get("lon"),
+                    )
+                data["lat"] = lat
+                data["lon"] = lon
                 data["device_id"] = raw.get("device_id")
                 data["device_name"] = raw.get("device_name")
 
