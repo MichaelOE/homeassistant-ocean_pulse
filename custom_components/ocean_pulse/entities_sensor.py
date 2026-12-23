@@ -393,6 +393,12 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SensorEntityDesc(
+        key="pulse_touch_installed_version",
+        name="Pulse Touch Installed Version",
+        icon="mdi:gesture-tap-button",
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    SensorEntityDesc(
         key="device_last_update",
         translation_key="device_last_update",
         icon="mdi:clock-check-outline",
@@ -422,6 +428,12 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
         translation_key="device_name",
         icon="mdi:car-info",
         device_class=None,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    SensorEntityDesc(
+        key="nav",
+        name="Navigation",
+        icon="mdi:map-marker",
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
 )
