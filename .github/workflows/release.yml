@@ -39,13 +39,19 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Build zip
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          cd custom_components/ocean_pulse
+          zip -r ../../ocean_pulse.zip .
+
       - name: Create release
         if: steps.check.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git log -1 --format=%B "$GITHUB_SHA" > notes.md
-          gh release create "${{ steps.ver.outputs.tag }}" \
+          gh release create "${{ steps.ver.outputs.tag }}" ocean_pulse.zip \
             --target "$GITHUB_SHA" \
             --title "${{ steps.ver.outputs.tag }}" \
             --notes-file notes.md \
