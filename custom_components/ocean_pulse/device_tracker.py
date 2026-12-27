@@ -80,10 +80,10 @@ class DeviceTrackerSensor(OceanPulseBaseEntity, TrackerEntity):
     @property
     def extra_state_attributes(self):
         """Return timestamp of when the data was captured."""
-        try:
-            return {"last_captured": f"{self._coordinator.data['device_last_update']}"}
-        except KeyError:
+        # ISO format, so every browser running the frontend card can parse it
+        if (changed := self._coordinator.data.get("last_data_timestamp")) is None:
             return None
+        return {"last_captured": changed.isoformat()}
 
 
 # Get an item by its key

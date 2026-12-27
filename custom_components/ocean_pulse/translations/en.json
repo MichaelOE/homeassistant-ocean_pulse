@@ -147,11 +147,8 @@
             "installed_build": {
                 "name": "Firmware build"
             },
-            "device_last_update": {
-                "name": "Device last update"
-            },
-            "last_parked_poll_at": {
-                "name": "Last parked poll"
+            "last_data_timestamp": {
+                "name": "Last data change"
             },
             "parked_poll_interval_s": {
                 "name": "Parked poll interval"

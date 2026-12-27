@@ -399,20 +399,11 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SensorEntityDesc(
-        key="device_last_update",
-        translation_key="device_last_update",
-        icon="mdi:clock-check-outline",
+        key="last_data_timestamp",
+        translation_key="last_data_timestamp",
+        icon="mdi:database-clock-outline",
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=_parse_utc,
-    ),
-    SensorEntityDesc(
-        key="LAST_PARKED_POLL_AT",
-        translation_key="last_parked_poll_at",
-        icon="mdi:clock-outline",
-        device_class=SensorDeviceClass.TIMESTAMP,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=_parse_utc,
     ),
     SensorEntityDesc(
         key="PARKED_POLL_INTERVAL_S",
@@ -430,10 +421,10 @@ SENSORS_DIGITAL_TWIN: tuple[SensorEntityDescription, ...] = (
         device_class=None,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
-    SensorEntityDesc(
-        key="nav",
-        name="Navigation",
-        icon="mdi:map-marker",
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
+    # SensorEntityDesc(
+    #     key="nav",
+    #     name="Navigation",
+    #     icon="mdi:map-marker",
+    #     entity_category=EntityCategory.DIAGNOSTIC,
+    # ),
 )

@@ -134,11 +134,8 @@
             "installed_build": {
                 "name": "Firmware-build"
             },
-            "device_last_update": {
-                "name": "Enhed seneste opdatering"
-            },
-            "last_parked_poll_at": {
-                "name": "Seneste parkeret-polling"
+            "last_data_timestamp": {
+                "name": "Seneste dataændring"
             },
             "parked_poll_interval_s": {
                 "name": "Polling-interval parkeret"
