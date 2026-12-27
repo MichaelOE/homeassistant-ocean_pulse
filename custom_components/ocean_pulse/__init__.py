@@ -25,7 +25,7 @@ from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
     UpdateFailed,
 )
-from homeassistant.util import Any, Callable
+from homeassistant.util import Any, Callable, dt as dt_util
 
 from .api import AuthenticationError, OceanPulseAPI, PulseDeviceLink
 from .command_polling import CommandPolling
@@ -166,6 +166,8 @@ class OceanPulseCoordinator(DataUpdateCoordinator):
         self._last_trip: dict[str, Any] | None = None
         self._previous_trip: dict[str, Any] | None = None
         self._command_polling = CommandPolling(self)
+        self._previous_raw: dict[str, Any] | None = None
+        self._data_changed_at: datetime | None = None
 
         entry.async_on_unload(self._command_polling.cancel)
 
@@ -201,6 +203,12 @@ class OceanPulseCoordinator(DataUpdateCoordinator):
                 data["lon"] = lon
                 data["device_id"] = raw.get("device_id")
                 data["device_name"] = raw.get("device_name")
+
+                # The API's own update timestamps are unreliable, so a different response is what marks new data
+                if raw != self._previous_raw:
+                    self._previous_raw = raw
+                    self._data_changed_at = dt_util.utcnow()
+                data["last_data_timestamp"] = self._data_changed_at
 
                 # The API can keep a finished trip as PAUSED for hours before clearing current_trip, so the clear marks the end; keep the last trip visible
                 if isinstance(trip := data.get("current_trip"), dict) and trip:

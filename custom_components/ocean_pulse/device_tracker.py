@@ -81,7 +81,7 @@ class DeviceTrackerSensor(OceanPulseBaseEntity, TrackerEntity):
     def extra_state_attributes(self):
         """Return timestamp of when the data was captured."""
         try:
-            return {"last_captured": f"{self._coordinator.data['device_last_update']}"}
+            return {"last_captured": f"{self._coordinator.data['last_data_timestamp']}"}
         except KeyError:
             return None
 

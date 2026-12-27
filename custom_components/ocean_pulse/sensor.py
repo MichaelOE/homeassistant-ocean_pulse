@@ -98,7 +98,7 @@ class OceanPulseTripSensor(OceanPulseSensor, RestoreSensor):
             attributes = (
                 attrs_fn(self.coordinator.data[self._data_key]) if attrs_fn else {}
             )
-        except (TypeError, ValueError, OverflowError, OSError):
+        except TypeError, ValueError, OverflowError, OSError:
             # Invalid trip timestamps/attributes must not erase a valid reading.
             return False
         self._last_value = value
@@ -116,15 +116,22 @@ class OceanPulseTripSensor(OceanPulseSensor, RestoreSensor):
                     and math.isfinite(value)
                 ):
                     self._last_value = value
-            if self.entity_description.attrs_fn and (
-                state := await self.async_get_last_state()
-            ) is not None:
+            if (
+                self.entity_description.attrs_fn
+                and (state := await self.async_get_last_state()) is not None
+            ):
                 self._last_attributes = {
                     key: value
                     for key, value in state.attributes.items()
-                    if key not in {
-                        "last_known", "unit_of_measurement", "device_class",
-                        "state_class", "friendly_name", "icon", "attribution",
+                    if key
+                    not in {
+                        "last_known",
+                        "unit_of_measurement",
+                        "device_class",
+                        "state_class",
+                        "friendly_name",
+                        "icon",
+                        "attribution",
                     }
                 }
 
@@ -157,7 +164,8 @@ async def async_setup_entry(
     entities = [
         (
             OceanPulseTripSensor
-            if description.key == "current_trip" or description.source_key == "previous_trip"
+            if description.key == "current_trip"
+            or description.source_key == "previous_trip"
             else OceanPulseSensor
         )(coordinator, description)
         for description in SENSORS_DIGITAL_TWIN
@@ -181,6 +189,9 @@ async def async_setup_entry(
         "SEAT_HEAT_PASSENGER",
         "SEAT_HEAT_REAR_LEFT",
         "SEAT_HEAT_REAR_RIGHT",
+        "device_last_update",
+        "LAST_PARKED_POLL_AT",
+        "pulse_touch_installed_build",
     ):
         if entity_id := ent_reg.async_get_entity_id(
             "sensor", DOMAIN, f"{coordinator.vin}_{key}"
