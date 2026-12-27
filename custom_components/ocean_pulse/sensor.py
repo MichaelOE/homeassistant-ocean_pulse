@@ -98,7 +98,7 @@ class OceanPulseTripSensor(OceanPulseSensor, RestoreSensor):
             attributes = (
                 attrs_fn(self.coordinator.data[self._data_key]) if attrs_fn else {}
             )
-        except TypeError, ValueError, OverflowError, OSError:
+        except (TypeError, ValueError, OverflowError, OSError):
             # Invalid trip timestamps/attributes must not erase a valid reading.
             return False
         self._last_value = value
